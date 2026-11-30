@@ -9,6 +9,7 @@ export function StartScreen({ onStart }: Props) {
   const [netIncome, setNetIncome] = useState('250000')
   const [weeklyHours, setWeeklyHours] = useState('20')
   const [savings, setSavings] = useState('0')
+  const [monthsUntilGraduation, setMonthsUntilGraduation] = useState('24')
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
@@ -16,6 +17,7 @@ export function StartScreen({ onStart }: Props) {
       netMonthlyIncomeHuf: Number(netIncome) || 0,
       weeklyHours: Number(weeklyHours) || 0,
       startingSavingsHuf: Number(savings) || 0,
+      monthsUntilGraduation: Number(monthsUntilGraduation) || 0,
     })
   }
 
@@ -56,6 +58,16 @@ export function StartScreen({ onStart }: Props) {
             step={1000}
             value={savings}
             onChange={(e) => setSavings(e.target.value)}
+          />
+        </label>
+        <label>
+          Hátralévő hónapok a végzésig
+          <input
+            type="number"
+            min={0}
+            max={48}
+            value={monthsUntilGraduation}
+            onChange={(e) => setMonthsUntilGraduation(e.target.value)}
           />
         </label>
         <button type="submit">Életpálya indítása</button>

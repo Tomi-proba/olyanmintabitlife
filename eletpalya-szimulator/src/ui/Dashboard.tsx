@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { nextMonth } from '../engine/nextMonth'
 import { createRng } from '../engine/rng'
 import { type Decisions, type GameState, netWorth } from '../engine/state'
+import { CareerPanel } from './CareerPanel'
 import { CompanyPanel, type CompanyDecisions } from './CompanyPanel'
 import { HoldingPanel, type HoldingDecisions } from './HoldingPanel'
 import { InvestmentsPanel, type InvestmentDecisions } from './InvestmentsPanel'
 import { NetWorthChart } from './NetWorthChart'
 import { PropertiesPanel, type PropertyDecisions } from './PropertiesPanel'
+import { SaasPanel, type SaasDecisions } from './SaasPanel'
 import { SaveLoadPanel } from './SaveLoadPanel'
 import { TradePanel } from './TradePanel'
 import { formatDate, formatHuf } from './formatters'
@@ -48,6 +50,8 @@ export function Dashboard({ state, onStateChange }: Props) {
     tbszContributionHuf: 0,
   })
 
+  const [saasDecisions, setSaasDecisions] = useState<SaasDecisions>({ marketingBudgetHuf: 0 })
+
   function decisions(): Decisions {
     return {
       bondAllocationRatio,
@@ -65,6 +69,7 @@ export function Dashboard({ state, onStateChange }: Props) {
       rentAskingByPropertyId: propertyDecisions.rentAskingByPropertyId,
       etfContributionHuf: investmentDecisions.etfContributionHuf,
       tbszContributionHuf: investmentDecisions.tbszContributionHuf,
+      saasMarketingBudgetHuf: saasDecisions.marketingBudgetHuf,
     }
   }
 
@@ -177,6 +182,8 @@ export function Dashboard({ state, onStateChange }: Props) {
             {lastReport.holdingProfitHuf !== undefined && (
               <li>Holding adózott nyereség: {formatHuf(lastReport.holdingProfitHuf)}</li>
             )}
+            {lastReport.careerEvent && <li>Esemény: {lastReport.careerEvent}</li>}
+            {lastReport.saasEvent && <li>Esemény: {lastReport.saasEvent}</li>}
           </ul>
         </section>
       )}
@@ -196,6 +203,15 @@ export function Dashboard({ state, onStateChange }: Props) {
           onTradeDecisionsChange={setTradeDecisionsOverride}
         />
       )}
+
+      <CareerPanel state={state} onStateChange={onStateChange} />
+
+      <SaasPanel
+        state={state}
+        onStateChange={onStateChange}
+        decisions={saasDecisions}
+        onDecisionsChange={setSaasDecisions}
+      />
 
       {state.holding && (
         <HoldingPanel

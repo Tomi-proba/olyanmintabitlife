@@ -563,3 +563,63 @@ button:disabled {
   gap: 10px;
   flex-wrap: wrap;
 }
+
+.career-panel,
+.saas-panel {
+  background: white;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.career-panel button,
+.saas-panel button {
+  align-self: flex-start;
+  background: #2563eb;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.career-panel button:hover,
+.saas-panel button:not(.danger):hover {
+  background: #1d4ed8;
+}
+
+.saas-panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  max-width: 260px;
+}
+
+.saas-panel input[type='number'] {
+  padding: 8px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+.saas-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.saas-panel button.danger {
+  background: #dc2626;
+}
+
+.saas-panel button.danger:hover {
+  background: #b91c1c;
+}

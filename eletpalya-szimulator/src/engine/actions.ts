@@ -24,6 +24,7 @@ import {
   type DistrictId,
 } from '../config/realEstate'
 import { TRADES, type TradeType } from '../config/trades'
+import { careerStateToCareerLike, startCorporateCareer, switchJob } from './career'
 import {
   emptyDepartment,
   foundCompany,
@@ -49,8 +50,10 @@ import {
   type Property,
   type PropertyOwnerType,
 } from './property'
+import { saasSaleValueHuf, startSaas, type SaasLaunchedState } from './saas'
 import type { CorporateTaxRegime } from './tax'
 import { canBecomeSoleTrader, startSoleTrader, startTradeTraining, type TrainingFormat } from './trade'
+import { createRng } from './rng'
 import type { GameState } from './state'
 
 let nextPropertyId = 1
@@ -385,3 +388,55 @@ export function buyCompanyPropertyAction(
 // Re-exported so UI code doesn't need to know TBSZ_EXEMPT_AFTER_YEARS lives
 // in the investments config.
 export const TBSZ_LOCK_YEARS = TBSZ_EXEMPT_AFTER_YEARS
+
+// --- Diplomás karrier ---
+
+export function startCorporateCareerAction(state: GameState): GameState {
+  if (state.monthsUntilGraduation > 0 || state.corporateCareer) return state
+  const rng = createRng(state.rngState)
+  const corporateCareer = startCorporateCareer(rng)
+  return {
+    ...state,
+    rngState: rng.getState(),
+    corporateCareer,
+    career: careerStateToCareerLike(corporateCareer, state.age),
+  }
+}
+
+export function switchJobAction(state: GameState): GameState {
+  if (!state.corporateCareer || state.corporateCareer.isUnemployed) return state
+  const rng = createRng(state.rngState)
+  const result = switchJob(state.corporateCareer, state.age, rng)
+  return {
+    ...state,
+    rngState: rng.getState(),
+    corporateCareer: result.next,
+    career: careerStateToCareerLike(result.next, state.age),
+  }
+}
+
+// --- SaaS mellékvállalkozás ---
+
+export function startSaasAction(state: GameState): GameState {
+  if (state.saas) return state
+  return { ...state, saas: startSaas() }
+}
+
+export function convertSaasToFullTimeAction(state: GameState): GameState {
+  if (!state.saas || state.saas.stage !== 'elindult' || state.saas.isFullTime) return state
+  return {
+    ...state,
+    saas: { ...state.saas, isFullTime: true },
+    career: { label: 'Teljes idejű SaaS alapító', netMonthlyIncomeHuf: 0, weeklyHours: 0 },
+  }
+}
+
+export function sellSaasAction(state: GameState): GameState {
+  if (!state.saas || state.saas.stage !== 'elindult') return state
+  const saleValueHuf = saasSaleValueHuf(state.saas as SaasLaunchedState)
+  return {
+    ...state,
+    saas: undefined,
+    finances: { ...state.finances, cash: state.finances.cash + saleValueHuf },
+  }
+}

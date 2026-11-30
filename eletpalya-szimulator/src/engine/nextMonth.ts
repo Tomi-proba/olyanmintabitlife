@@ -1,9 +1,11 @@
 import { ANNUAL_INFLATION_RATE, GOVERNMENT_BOND_ANNUAL_RATE, MAX_AGE } from '../config/economy'
+import { advanceCorporateCareer, careerStateToCareerLike } from './career'
 import { advanceCompanyMonth, type CompanyState } from './company'
 import { advanceInvestments } from './investments'
 import { advanceLoanMonth, prepayLoan, type Loan } from './mortgage'
 import { advanceMarket, advancePropertyMonth, type PropertyOwnerType } from './property'
 import type { Rng } from './rng'
+import { advanceSaasForMonth } from './saas'
 import { type Decisions, type GameState, type MonthlyReport, netWorth } from './state'
 import { calculateCorporateTax, calculateDividendTax } from './tax'
 import { advanceTradeForMonth } from './trade'
@@ -40,7 +42,24 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     state.date.month - 1,
     rng,
   )
-  const career = tradeResult.career
+  let career = tradeResult.career
+
+  const monthsUntilGraduation = Math.max(0, state.monthsUntilGraduation - 1)
+
+  let corporateCareer = state.corporateCareer
+  let careerEvent: string | undefined
+  if (corporateCareer) {
+    const result = advanceCorporateCareer(corporateCareer, state.age, rng)
+    corporateCareer = result.next
+    career = careerStateToCareerLike(corporateCareer, state.age)
+    careerEvent = result.event
+  }
+
+  const saasResult = advanceSaasForMonth(state.saas, decisions.saasMarketingBudgetHuf ?? 0, rng)
+  const saas = saasResult.saas
+  if (saas?.stage === 'elindult' && saas.isFullTime) {
+    career = { label: 'Teljes idejű SaaS alapító', netMonthlyIncomeHuf: 0, weeklyHours: 0 }
+  }
 
   const realEstateMarket = advanceMarket(state.realEstateMarket, rng)
 
@@ -181,6 +200,7 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
   const incomeHuf =
     career.netMonthlyIncomeHuf +
     tradeResult.tradeIncomeHuf +
+    saasResult.netIncomeHuf +
     (dividendNetHuf ?? 0) +
     (holdingDividendNetHuf ?? 0) +
     rentalIncomeNetOfTaxHuf
@@ -239,6 +259,10 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     stockMarketCrash: investmentResult.wasCrash || undefined,
     holdingProfitHuf,
     holdingDividendNetHuf,
+    careerEvent,
+    saasEvent: saasResult.event,
+    saasMrrHuf: saasResult.mrrHuf || undefined,
+    saasNetIncomeHuf: saas ? saasResult.netIncomeHuf : undefined,
   }
 
   return {
@@ -250,6 +274,9 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     trade: tradeResult.trade,
     company,
     holding,
+    corporateCareer,
+    saas,
+    monthsUntilGraduation,
     dividendSzochoPaidThisYearHuf,
     properties,
     loans,

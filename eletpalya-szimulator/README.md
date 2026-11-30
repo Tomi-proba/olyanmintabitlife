@@ -55,6 +55,11 @@ src/
     investments.ts            Tőzsdeindex (drift+volatilitás+válság),
                                ETF/TBSZ egyenleg és költségalap-követés,
                                kivétel-adózás
+    career.ts                 Diplomás karrierlétra: junior/medior/
+                               senior/vezető, előléptetés, elbocsátás,
+                               állásváltás
+    saas.ts                   B2B SaaS: fejlesztés -> ügyfélszerzés/
+                               churn/MRR -> eladás vagy csőd
     actions.ts             Diszkrét, egyszeri döntések (képzés indítása,
                             vállalkozóvá válás, Kft. alapítása,
                             alkalmazott/művezető felvétele, ...) - külön a
@@ -74,6 +79,10 @@ src/
                      költségek, tőkenyereség-adó sávok, hitel futamidő.
     investments.ts    Tőzsdeindex drift/volatilitás/válság-paraméterek,
                      TBSZ 5 éves adómentességi küszöb.
+    career.ts         Karrierszintek bérsávjai, előléptetési küszöbök,
+                     elbocsátási/állásváltási paraméterek.
+    saas.ts           Fejlesztési idő, ügyfélszerzési költség, churn,
+                     szerverköltség, eladási szorzó.
   state/
     persistence.ts  localStorage mentési helyek + JSON export/import
   ui/             React komponensek (StartScreen, Dashboard, TradePanel,
@@ -140,16 +149,32 @@ a `nextMonth`-on mennek keresztül, hanem saját tiszta függvények
   ingatlant — a 15% SZJA + 13% szocho (éves plafonnal) csak akkor
   merül fel, ha magánszemélyként veszel ki pénzt akár a működő cégből,
   akár a holdingból.
-- **Phase 6–7** — tervezve, lásd a feladatleírást: diplomás karrier és
-  SaaS mellékvállalkozás; véletlen események, magánélet,
+- **Phase 6 (kész)** — diplomás karrier: a BGE-n a start képernyőn
+  megadott hónapokig hallgató vagy, utána elfogadhatod a junior
+  pénzügyi elemzői állást. Négy szint (junior/medior/senior/vezető),
+  valós budapesti bérsávokkal; előléptetés a szinten eltöltött idő +
+  teljesítménypontszám + véletlen elem alapján; havi (alacsony)
+  elbocsátási esély, ami rossz teljesítménynél megszorzódik;
+  állásváltás gombnyomásra, jellemzően béremeléssel (kis eséllyel
+  átmeneti állás nélküliséggel). SaaS mellékvállalkozás: fejlesztési
+  idő (nincs bevétel, csak minőségépítés), utána ügyfélszerzés a
+  marketingköltésből (minőségfüggő hatékonysággal), havi churn
+  (minőséggel csökken), MRR a 15 000 Ft/ügyfél/hó áron, átalányadó
+  a bevételen, szerver+fix költségek; teljes idejűvé tehető (a fő
+  állás ekkor nullázódik), eladható (ARR × 3-as szorzó), vagy ügyfelek
+  nélkül hónapokig csődbe mehet.
+- **Phase 7** — tervezve: véletlen események, magánélet,
   életösszefoglaló és sanity-check tesztek.
 
 ## Ismert egyszerűsítések
 
-- Nincs még adólevonás a *fő állás* fizetéséből — a start képernyő
-  direktben a nettó fizetést kéri; a diplomás karrierág bruttó→nettó
-  számítása Phase 6-ban készül el. A szerelő-pálya bérei (segéd/
-  alkalmazott) viszont már konfigban rögzített nettó összegek.
+- A start képernyőn megadott kezdő (gyakornoki) fizetés direktben nettó
+  — ott nincs adólevonás-szimuláció, mert ez a kezdőérték. A diplomás
+  karrierpálya viszont már bruttó bérsávokból számol nettót (15% SZJA
+  + 18,5% TB, 25 év alatt SZJA-mentességgel a plafonig,
+  `engine/tax.ts` `grossToNetEmploymentIncome`). A szerelő-pálya bérei
+  (segéd/alkalmazott) és az átalányadós egyéni vállalkozói/SaaS
+  jövedelem saját, külön adónemen (átalányadó) mennek át.
 - Negatív havi egyenleg esetén a készpénz egyenesen negatívba mehet
   (figyelmeztető jelzés), bankhitel/hitelkeret még nincs.
 - Nyugdíj és 65 éves kor utáni jövedelem-átalakulás még nincs modellezve;
@@ -177,3 +202,12 @@ a `nextMonth`-on mennek keresztül, hanem saját tiszta függvények
   határnál.
 - A tőzsdeindex egyetlen, diverzifikált globális részvény-ETF-et
   reprezentál (nincs eszközosztály-választás, kötvényalap stb.).
+- A diplomás karrierpálya és a trade/vállalkozás/SaaS "főállás"
+  mutatói ugyanazt az egyetlen `career` mezőt írják felül; ha egyszerre
+  több pályát is "főállásba" állítasz (pl. egyszerre teljes idejű SaaS
+  és diplomás karrier), az utoljára feldolgozott nyer - ezt a spec nem
+  tiltja explicit, de nem is vár el egyszerre többet.
+- A SaaS egyszemélyes vállalkozásként, átalányadó alatt fut (nincs
+  hozzá kötelező Kft., szemben a valósággal, ahol ez gyakori lenne).
+- A SaaS eladási ára egyetlen ARR-szorzóval becsült, nem alkuval vagy
+  due diligence-szel.

@@ -5,6 +5,8 @@ import {
   MINIMUM_WAGE_GROSS_MONTHLY_HUF,
   PERSONAL_INCOME_TAX_RATE,
   SOCIAL_SECURITY_CONTRIBUTION_RATE,
+  YOUNG_WORKER_SZJA_EXEMPTION_AGE_LIMIT,
+  YOUNG_WORKER_SZJA_EXEMPTION_MONTHLY_CAP_HUF,
 } from '../config/economy'
 import { DIVIDEND_SZOCHO_ANNUAL_CAP_HUF, DIVIDEND_SZOCHO_RATE } from '../config/company'
 
@@ -84,4 +86,22 @@ export function calculateDividendTax(grossHuf: number, szochoPaidThisYearSoFarHu
     netHuf,
     szochoPaidThisYearAfterHuf: szochoPaidThisYearSoFarHuf + szochoHuf,
   }
+}
+
+export type EmploymentIncomeResult = {
+  grossHuf: number
+  szjaHuf: number
+  socialSecurityHuf: number
+  netHuf: number
+}
+
+// Standard "munkabér" bruttó -> nettó: 15% SZJA + 18.5% TB-járulék, a 25
+// év alattiak SZJA-mentességével (plafonnal) a diplomás karrierágban.
+export function grossToNetEmploymentIncome(grossHuf: number, age: number): EmploymentIncomeResult {
+  const isYoungWorker = age < YOUNG_WORKER_SZJA_EXEMPTION_AGE_LIMIT
+  const szjaExemptHuf = isYoungWorker ? Math.min(grossHuf, YOUNG_WORKER_SZJA_EXEMPTION_MONTHLY_CAP_HUF) : 0
+  const szjaTaxableHuf = Math.max(0, grossHuf - szjaExemptHuf)
+  const szjaHuf = szjaTaxableHuf * PERSONAL_INCOME_TAX_RATE
+  const socialSecurityHuf = grossHuf * SOCIAL_SECURITY_CONTRIBUTION_RATE
+  return { grossHuf, szjaHuf, socialSecurityHuf, netHuf: grossHuf - szjaHuf - socialSecurityHuf }
 }

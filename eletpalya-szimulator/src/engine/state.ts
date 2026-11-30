@@ -6,10 +6,12 @@ import {
 } from '../config/economy'
 import { STOCK_INDEX_INITIAL } from '../config/investments'
 import type { DistrictId } from '../config/realEstate'
+import type { CorporateCareerState } from './career'
 import type { CompanyState, HoldingState } from './company'
 import type { Loan } from './mortgage'
 import { currentPropertyValue, initialMarketState, type MarketState, type Property } from './property'
 import { createRng } from './rng'
+import type { SaasState } from './saas'
 import type { TradeState } from './trade'
 
 export type GameDate = {
@@ -60,6 +62,10 @@ export type MonthlyReport = {
   stockMarketCrash?: boolean
   holdingProfitHuf?: number
   holdingDividendNetHuf?: number
+  careerEvent?: string
+  saasEvent?: string
+  saasMrrHuf?: number
+  saasNetIncomeHuf?: number
 }
 
 export type GameState = {
@@ -74,6 +80,9 @@ export type GameState = {
   trade?: TradeState
   company?: CompanyState
   holding?: HoldingState
+  corporateCareer?: CorporateCareerState
+  saas?: SaasState
+  monthsUntilGraduation: number
   dividendSzochoPaidThisYearHuf: number
   properties: Property[]
   loans: Loan[]
@@ -111,12 +120,18 @@ export type Decisions = {
   prepaymentByLoanId?: Partial<Record<string, number>>
   etfContributionHuf?: number
   tbszContributionHuf?: number
+  // Only read while state.saas is in the 'elindult' (launched) stage.
+  saasMarketingBudgetHuf?: number
 }
 
 export type NewGameInputs = {
   netMonthlyIncomeHuf: number
   weeklyHours: number
   startingSavingsHuf: number
+  // Hány hónap van hátra a BGE végzésig; 0 = már végzett. Opcionális,
+  // ASSUMPTION alapértékkel (24 hónap) azoknak a hívóknak, akik nem adnak
+  // meg sajátot (pl. tesztek) - a start képernyő mindig explicit kéri.
+  monthsUntilGraduation?: number
   seed?: number
 }
 
@@ -142,6 +157,7 @@ export function initialState(inputs: NewGameInputs): GameState {
       weeklyHours: inputs.weeklyHours,
     },
     livingCostHuf: STARTING_RENT_HUF,
+    monthsUntilGraduation: Math.max(0, inputs.monthsUntilGraduation ?? 24),
     dividendSzochoPaidThisYearHuf: 0,
     properties: [],
     loans: [],
