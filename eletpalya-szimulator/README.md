@@ -60,10 +60,41 @@ src/
                                állásváltás
     saas.ts                   B2B SaaS: fejlesztés -> ügyfélszerzés/
                                churn/MRR -> eladás vagy csőd
+    macro.ts                  Makro környezet: infláció és jelzáloga-
+                               lapkamat évenkénti, mean-reverting
+                               driftje (a meglévő hitelek a felvételi
+                               kamatukon futnak tovább, csak az új
+                               hitelek kapják az aktuális rátát)
+    wellbeing.ts               Havi időkeret (munka + tanulás óraszáma)
+                               vs. energia/kapcsolatok (barátok-család)
+                               mutató: túlterhelésnél mindkettő csökken,
+                               alulterhelésnél regenerálódik
+    events.ts                  "Kitöltő" véletlen események (betegség,
+                               NAV-ellenőrzés, nagy megrendelés, nem
+                               fizető ügyfél, különös felújítási
+                               hozzájárulás) - szándékosan nem fedi a
+                               már meglévő pálya-specifikus kockázatokat
+                               (szerelő-hiba, alkalmazott-felmondás,
+                               ingatlan-üresjárat, tőzsde-válság,
+                               SaaS-churn)
+    relationships.ts           Párkapcsolat: megismerkedés, összeköltözés,
+                               házasság, gyerekvállalás, szakítás/
+                               válás (a player.relationship mutató
+                               módosítja az esélyeket)
+    pension.ts                  Nyugdíj: 65 éves kortól az átlagos
+                               élethosszig tartó havi munkajövedelem egy,
+                               a ledolgozott évekkel arányos helyettesí-
+                               tési rátája (egyszerűsített, nem a valós
+                               magyar formula)
+    lifeSummary.ts              Az életpálya áttekintése a history-ból:
+                               csúcs nettó vagyon + dátum, passzív
+                               jövedelem először aktívnál magasabb
+                               dátum, cég önjáróvá válásának dátuma
     actions.ts             Diszkrét, egyszeri döntések (képzés indítása,
                             vállalkozóvá válás, Kft. alapítása,
-                            alkalmazott/művezető felvétele, ...) - külön a
-                            havi nextMonth-tól
+                            alkalmazott/művezető felvétele,
+                            összeköltözés, házasság, gyerekvállalás,
+                            ...) - külön a havi nextMonth-tól
   config/
     economy.ts      MINDEN gazdasági/adó paraméter itt, forrással vagy
                      "ASSUMPTION" jelöléssel ott, ahol a pontos 2026-os
@@ -83,10 +114,21 @@ src/
                      elbocsátási/állásváltási paraméterek.
     saas.ts           Fejlesztési idő, ügyfélszerzési költség, churn,
                      szerverköltség, eladási szorzó.
+    macro.ts           Infláció/jelzálogkamat hosszú távú átlaga,
+                     mean-reversion sebessége, zaj szórása, min/max sáv.
+    wellbeing.ts       Havi időkeret (240 óra), energia/kapcsolatok
+                     regenerálódási/kopási rátája túl-/alulterhelésnél.
+    events.ts          Betegség/NAV/nagy megrendelés/nem fizető ügyfél/
+                     felújítási hozzájárulás gyakorisága és mértéke.
+    family.ts          Párkeresés alapesélye, kapcsolatminőség drift,
+                     szakítási küszöb, összeköltözés/házasság
+                     időküszöbei, esküvő/gyerek költségei.
+    pension.ts          Nyugdíj helyettesítési ráta és a hozzá tartozó
+                     "teljes pálya" évszám.
   state/
     persistence.ts  localStorage mentési helyek + JSON export/import
   ui/             React komponensek (StartScreen, Dashboard, TradePanel,
-                   grafikonok)
+                   RelationshipPanel, LifeSummaryPanel, grafikonok)
 ```
 
 `nextMonth` szándékosan tiszta függvény: a motor semmit nem tud a UI-ról,
@@ -163,8 +205,38 @@ a `nextMonth`-on mennek keresztül, hanem saját tiszta függvények
   a bevételen, szerver+fix költségek; teljes idejűvé tehető (a fő
   állás ekkor nullázódik), eladható (ARR × 3-as szorzó), vagy ügyfelek
   nélkül hónapokig csődbe mehet.
-- **Phase 7** — tervezve: véletlen események, magánélet,
-  életösszefoglaló és sanity-check tesztek.
+- **Phase 7 (kész)** — makró környezet: az infláció és a jelzálog-
+  alapkamat évente, mean-reverting módon driftel (a meglévő hitelek a
+  felvételi kamatukon maradnak, csak az új hitelek/lakáshitelek és a
+  céges hitelek kapják az aktuális rátát). Időkeret/energia/kapcsolatok:
+  a havi elfoglaltság (fő állás + tanulás + vállalkozói óraszám + Kft.
+  tulajdonosi óraszám + SaaS) 240 órás keretet túllépve az energiát és a
+  barátok/család mutatót is csökkenti, alatta mindkettő regenerálódik;
+  alacsony energia/magas kor növeli a betegség esélyét. "Kitöltő"
+  véletlen események (betegség, NAV-ellenőrzés, nagy megrendelés, nem
+  fizető ügyfél, különös felújítási hozzájárulás) — szándékosan nem
+  fedik a már meglévő pálya-specifikus kockázatokat. Magánélet:
+  véletlen megismerkedés (a kapcsolati mutató módosítja az esélyt),
+  "jár valakivel" -> összeköltözés (min. 6 hónap) -> házasság (min. 12
+  hónap, egyszeri esküvői költség) állapotgép, gyerekvállalás
+  (max. 4 gyerek, egyszeri + havi költség, egyszerűsített CSOK/
+  Babaváró-szerű egyszeri állami támogatással), alacsony kapcsolat-
+  minőségnél szakítás/válás (csak összeköltözés után van költsége).
+  Nyugdíj: 65 éves kortól a "fő állás" jövedelem (alkalmazotti
+  diplomás karrier, szerelő segéd/alkalmazott) nyugdíjra vált, az
+  átlagos munkajövedelem egy, a ledolgozott évekkel arányos
+  helyettesítési rátájával — az önálló vállalkozás/Kft./SaaS
+  jövedelmét ez nem érinti, azok a nyugdíjkorhatár után is futnak
+  tovább. Életösszefoglaló képernyő a játék végén: csúcs nettó vagyon +
+  dátuma, a passzív jövedelem (állampapír-kamat + osztalék + nettó
+  bérleti díj) első olyan hónapja, amikor meghaladja az aktív
+  jövedelmet, a cég első "önjáróvá válásának" (department-autonómia a
+  biztonságos bővítési küszöb felett) dátuma, összes életesemény száma.
+  Sanity-check tesztek: három teljes 21→80 éves, szeedelt, determinisz-
+  tikus végigjátszás (csak alkalmazott/diplomás karrier; szerelő ->
+  egyéni vállalkozó -> Kft.; diplomás karrier + agresszív ETF/
+  állampapír-befektetés), amelyek garantálják, hogy a motor végig
+  véges, nem abszurd nagyságrendű számokat ad.
 
 ## Ismert egyszerűsítések
 
@@ -177,9 +249,21 @@ a `nextMonth`-on mennek keresztül, hanem saját tiszta függvények
   jövedelem saját, külön adónemen (átalányadó) mennek át.
 - Negatív havi egyenleg esetén a készpénz egyenesen negatívba mehet
   (figyelmeztető jelzés), bankhitel/hitelkeret még nincs.
-- Nyugdíj és 65 éves kor utáni jövedelem-átalakulás még nincs modellezve;
-  a szimuláció 80 éves korig fut, a nyugdíjszámítás a záró fázisban
-  készül el.
+- A nyugdíj egyszerűsített közelítés (élethosszig tartó átlagos havi
+  munkajövedelem × a ledolgozott évekkel arányos helyettesítési ráta,
+  40 éves "teljes pályára" normálva), nem a valós, szolgálati idő +
+  járulékalap alapú, degresszív sávos magyar formula.
+- A trade/céges szolgáltatási óradíjak (piaci irányár, alkalmazotti
+  bérsávok) nem inflációval indexáltak évről évre — csak a megélhetési
+  költség (bérleti díj) drifttel egyre; egy több évtizedes, teljesen
+  passzívan (áremelés/állásváltás nélkül) futó pálya ezért reálértékben
+  veszíthet a vásárlóerejéből.
+- A párkapcsolati rendszer szándékosan könnyű: egyetlen "kapcsolat-
+  minőség" szám mozgatja a megismerkedést/szakítást, nincs több
+  egyidejű jelölt, személyiségtípus vagy randi-mechanika.
+- A CSOK/Babaváró-szerű állami családtámogatás egyetlen, egyszeri,
+  vissza nem térítendő összegre van leegyszerűsítve gyerekenként (a
+  valós rendszer hitel-jellegű és feltételekhez kötött).
 - A vállalkozói és céges kereslet/árazás/hírnév-modell egyszerűsített
   (nincs explicit ügyfélszerzési csatorna — ajánlás/hirdetés/weboldal —,
   ez a hírnév-mutatóba van sűrítve).

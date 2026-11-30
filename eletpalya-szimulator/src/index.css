@@ -565,7 +565,9 @@ button:disabled {
 }
 
 .career-panel,
-.saas-panel {
+.saas-panel,
+.relationship-panel,
+.life-summary-panel {
   background: white;
   border-radius: 12px;
   padding: 16px 20px;
@@ -577,7 +579,8 @@ button:disabled {
 }
 
 .career-panel button,
-.saas-panel button {
+.saas-panel button,
+.relationship-panel button {
   align-self: flex-start;
   background: #2563eb;
   color: white;
@@ -590,8 +593,28 @@ button:disabled {
 }
 
 .career-panel button:hover,
-.saas-panel button:not(.danger):hover {
+.saas-panel button:not(.danger):hover,
+.relationship-panel button:not(:disabled):hover {
   background: #1d4ed8;
+}
+
+.relationship-panel button:disabled {
+  background: #9ca3af;
+  cursor: not-allowed;
+}
+
+.relationship-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.life-summary-panel ul {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .saas-panel label {

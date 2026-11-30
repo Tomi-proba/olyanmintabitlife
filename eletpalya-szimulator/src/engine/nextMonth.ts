@@ -1,14 +1,20 @@
-import { ANNUAL_INFLATION_RATE, GOVERNMENT_BOND_ANNUAL_RATE, MAX_AGE } from '../config/economy'
+import { GOVERNMENT_BOND_ANNUAL_RATE, MAX_AGE, RETIREMENT_AGE } from '../config/economy'
+import { CHILD_MONTHLY_COST_HUF } from '../config/family'
 import { advanceCorporateCareer, careerStateToCareerLike } from './career'
 import { advanceCompanyMonth, type CompanyState } from './company'
+import { evaluateMonthlyEvents } from './events'
 import { advanceInvestments } from './investments'
+import { advanceMacroRatesAnnually } from './macro'
 import { advanceLoanMonth, prepayLoan, type Loan } from './mortgage'
+import { calculatePensionHuf } from './pension'
 import { advanceMarket, advancePropertyMonth, type PropertyOwnerType } from './property'
+import { advancePartnerRelationshipForMonth } from './relationships'
 import type { Rng } from './rng'
 import { advanceSaasForMonth } from './saas'
 import { type Decisions, type GameState, type MonthlyReport, netWorth } from './state'
 import { calculateCorporateTax, calculateDividendTax } from './tax'
 import { advanceTradeForMonth } from './trade'
+import { advanceWellbeing, computeMonthlyCommittedHours } from './wellbeing'
 
 function applyHourlyRateDecisions(company: CompanyState, decisions: Decisions['company']): CompanyState {
   if (!decisions) return company
@@ -43,6 +49,7 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     rng,
   )
   let career = tradeResult.career
+  let trade = tradeResult.trade
 
   const monthsUntilGraduation = Math.max(0, state.monthsUntilGraduation - 1)
 
@@ -59,6 +66,32 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
   const saas = saasResult.saas
   if (saas?.stage === 'elindult' && saas.isFullTime) {
     career = { label: 'Teljes idejű SaaS alapító', netMonthlyIncomeHuf: 0, weeklyHours: 0 }
+  }
+
+  // --- Nyugdíj: a fő állás jövedelme a nyugdíjkorhatár után nyugdíjra
+  // vált (önálló vállalkozás/Kft./SaaS főállás ettől függetlenül fut
+  // tovább - a nyugdíj csak az alkalmazotti "fő állást" érinti). ---
+  let totalCareerIncomeHuf = state.totalCareerIncomeHuf
+  let careerEmployedMonths = state.careerEmployedMonths
+  if (career.netMonthlyIncomeHuf > 0 && !state.isRetired) {
+    totalCareerIncomeHuf += career.netMonthlyIncomeHuf
+    careerEmployedMonths += 1
+  }
+
+  let isRetired = state.isRetired
+  let pensionHuf = state.pensionHuf
+  let pensionStarted = false
+  if (!isRetired && state.age >= RETIREMENT_AGE) {
+    isRetired = true
+    pensionHuf = calculatePensionHuf(totalCareerIncomeHuf, careerEmployedMonths)
+    pensionStarted = true
+    corporateCareer = undefined
+    if (trade && (trade.stage === 'segéd' || trade.stage === 'alkalmazott')) {
+      trade = undefined
+    }
+  }
+  if (isRetired) {
+    career = { label: 'Nyugdíjas', netMonthlyIncomeHuf: pensionHuf ?? 0, weeklyHours: 0 }
   }
 
   const realEstateMarket = advanceMarket(state.realEstateMarket, rng)
@@ -132,12 +165,14 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
   let dividendNetHuf: number | undefined
   let dividendSzochoPaidThisYearHuf = state.dividendSzochoPaidThisYearHuf
   let transferToHoldingHuf = 0
+  let companyOwnerHoursRequired = 0
   if (company) {
     const withRates = applyHourlyRateDecisions(company, decisions.company)
     const companyResult = advanceCompanyMonth(withRates, state.date.month - 1, rng, companyPropertyProfitHuf)
     company = { ...companyResult.company, companyCashHuf: companyResult.company.companyCashHuf - companyLoanPaymentHuf }
     companyProfitHuf = companyResult.tax.netProfitHuf
     companyEvents = companyResult.events.length > 0 ? companyResult.events : undefined
+    companyOwnerHoursRequired = companyResult.totalOwnerHoursRequired
 
     if (state.holding) {
       transferToHoldingHuf = Math.max(0, Math.min(decisions.company?.transferToHoldingHuf ?? 0, company.companyCashHuf))
@@ -193,21 +228,62 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     rng,
   )
 
+  // --- Időkeret/energia/kapcsolatok ---
+  const totalCommittedHours = computeMonthlyCommittedHours({
+    isStudying: state.monthsUntilGraduation > 0,
+    careerWeeklyHours: career.weeklyHours,
+    tradeAllocatedHoursPerMonth: trade?.stage === 'vallalkozo' ? trade.allocatedHoursPerMonth : 0,
+    companyOwnerHoursRequired,
+    saasStage: saas?.stage,
+  })
+  const wellbeing = advanceWellbeing(state.player.energy, state.player.relationship, totalCommittedHours)
+
+  const relationshipResult = advancePartnerRelationshipForMonth(state.relationship, state.player.relationship, rng)
+  const relationship = relationshipResult.next
+  const childrenMonthlyCostHuf = (relationship?.childrenCount ?? 0) * CHILD_MONTHLY_COST_HUF
+
+  const activeIncomeThisMonthHuf = career.netMonthlyIncomeHuf + tradeResult.tradeIncomeHuf + saasResult.netIncomeHuf
+  const eventsResult = evaluateMonthlyEvents(
+    {
+      age: state.age,
+      energy: wellbeing.energy,
+      activeIncomeThisMonthHuf,
+      isSoleTrader: trade?.stage === 'vallalkozo',
+      soleTraderReputationScore: trade?.stage === 'vallalkozo' ? trade.reputationScore : 0,
+      personalPropertyCount: properties.filter((p) => p.ownerType === 'personal').length,
+    },
+    rng,
+  )
+  const energy = Math.max(0, Math.min(100, wellbeing.energy + eventsResult.energyDelta))
+
+  const lifeEvents = [...eventsResult.log]
+  if (relationshipResult.event) lifeEvents.push(relationshipResult.event)
+
   const rentalIncomeNetOfTaxHuf = personalRentalIncomeHuf - personalSzjaOnRentHuf
   const propertyCostsAndDebtServiceHuf =
     personalCondoFeeHuf + personalRepairCostHuf + personalMortgagePaymentHuf + personalPrepaymentHuf
 
+  const activeIncomeHuf = activeIncomeThisMonthHuf
+  // Reported separately for the life summary (passive vs. active income);
+  // bond interest is intentionally excluded from the actual month's cash
+  // flow here since it already compounds straight into governmentBonds
+  // below - counting it again in incomeHuf would double it.
+  const passiveIncomeHuf = bondInterestHuf + (dividendNetHuf ?? 0) + (holdingDividendNetHuf ?? 0) + rentalIncomeNetOfTaxHuf
   const incomeHuf =
-    career.netMonthlyIncomeHuf +
-    tradeResult.tradeIncomeHuf +
-    saasResult.netIncomeHuf +
+    activeIncomeHuf +
     (dividendNetHuf ?? 0) +
     (holdingDividendNetHuf ?? 0) +
-    rentalIncomeNetOfTaxHuf
+    rentalIncomeNetOfTaxHuf +
+    eventsResult.cashDeltaHuf
   const livingCostHuf = state.livingCostHuf
   const investmentContributionsHuf = etfContributionHuf + tbszContributionHuf
+  const otherLifeCostsHuf = childrenMonthlyCostHuf + relationshipResult.breakupCostHuf
   const salarySurplusHuf =
-    incomeHuf - livingCostHuf - propertyCostsAndDebtServiceHuf - investmentContributionsHuf
+    incomeHuf -
+    livingCostHuf -
+    propertyCostsAndDebtServiceHuf -
+    investmentContributionsHuf -
+    otherLifeCostsHuf
 
   let cash = state.finances.cash
   let governmentBonds = governmentBondsAfterInterest
@@ -225,7 +301,9 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     state.date,
     state.age,
     livingCostHuf,
+    state.macroRates.inflationRate,
   )
+  const macroRates = date.month === 1 ? advanceMacroRatesAnnually(state.macroRates, rng) : state.macroRates
   if (date.month === 1) {
     dividendSzochoPaidThisYearHuf = 0
   }
@@ -239,6 +317,12 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     tbszBalanceHuf: investmentResult.accounts.tbszBalanceHuf,
     tbszCostBasisHuf: investmentResult.accounts.tbszCostBasisHuf,
   }
+
+  const companyDepartmentAutonomyScores = company ? Object.values(company.departments).map((d) => d!.autonomyScore) : []
+  const companyAutonomyAvg = companyDepartmentAutonomyScores.length
+    ? companyDepartmentAutonomyScores.reduce((sum, v) => sum + v, 0) / companyDepartmentAutonomyScores.length
+    : undefined
+
   const report: MonthlyReport = {
     date,
     age,
@@ -263,6 +347,15 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     saasEvent: saasResult.event,
     saasMrrHuf: saasResult.mrrHuf || undefined,
     saasNetIncomeHuf: saas ? saasResult.netIncomeHuf : undefined,
+    energy,
+    relationshipScore: wellbeing.relationship,
+    overageHours: wellbeing.overageHours || undefined,
+    relationshipEvent: relationshipResult.event,
+    lifeEvents: lifeEvents.length > 0 ? lifeEvents : undefined,
+    pensionStarted: pensionStarted || undefined,
+    activeIncomeHuf,
+    passiveIncomeHuf,
+    companyAutonomyAvg,
   }
 
   return {
@@ -270,18 +363,25 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     rngState: rng.getState(),
     date,
     age,
+    player: { energy, relationship: wellbeing.relationship },
     career,
-    trade: tradeResult.trade,
+    trade,
     company,
     holding,
     corporateCareer,
     saas,
+    relationship,
+    totalCareerIncomeHuf,
+    careerEmployedMonths,
+    isRetired,
+    pensionHuf,
     monthsUntilGraduation,
     dividendSzochoPaidThisYearHuf,
     properties,
     loans,
     realEstateMarket,
     stockIndexValue: investmentResult.stockIndexValue,
+    macroRates,
     finances,
     livingCostHuf: nextLivingCostHuf,
     gameOver: age > MAX_AGE,
@@ -293,15 +393,17 @@ function advanceDate(
   date: GameState['date'],
   age: number,
   livingCostHuf: number,
+  inflationRate: number,
 ): { date: GameState['date']; age: number; livingCostHuf: number } {
   if (date.month === 12) {
     return {
       date: { year: date.year + 1, month: 1 },
       age: age + 1,
-      // Rents/costs drift with inflation at each year boundary.
-      // ASSUMPTION: applied once a year rather than monthly-compounded, to
-      // keep the number movements legible in the monthly report.
-      livingCostHuf: livingCostHuf * (1 + ANNUAL_INFLATION_RATE),
+      // Rents/costs drift with the current (time-varying) inflation rate
+      // at each year boundary. ASSUMPTION: applied once a year rather
+      // than monthly-compounded, to keep the number movements legible in
+      // the monthly report.
+      livingCostHuf: livingCostHuf * (1 + inflationRate),
     }
   }
   return { date: { year: date.year, month: date.month + 1 }, age, livingCostHuf }

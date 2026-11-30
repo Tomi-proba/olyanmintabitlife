@@ -6,8 +6,10 @@ import { CareerPanel } from './CareerPanel'
 import { CompanyPanel, type CompanyDecisions } from './CompanyPanel'
 import { HoldingPanel, type HoldingDecisions } from './HoldingPanel'
 import { InvestmentsPanel, type InvestmentDecisions } from './InvestmentsPanel'
+import { LifeSummaryPanel } from './LifeSummaryPanel'
 import { NetWorthChart } from './NetWorthChart'
 import { PropertiesPanel, type PropertyDecisions } from './PropertiesPanel'
+import { RelationshipPanel } from './RelationshipPanel'
 import { SaasPanel, type SaasDecisions } from './SaasPanel'
 import { SaveLoadPanel } from './SaveLoadPanel'
 import { TradePanel } from './TradePanel'
@@ -95,14 +97,13 @@ export function Dashboard({ state, onStateChange }: Props) {
         <div>Nettó vagyon: {formatHuf(netWorth(state))}</div>
       </header>
 
-      {state.gameOver && (
-        <div className="game-over-banner">
-          A szimuláció véget ért ({state.age} évesen). Életösszefoglaló a következő fázisban
-          érkezik.
-        </div>
-      )}
+      {state.gameOver && <LifeSummaryPanel state={state} />}
 
       <section className="stat-grid">
+        <div className="stat-card">
+          <span className="stat-label">Fő állás</span>
+          <span className="stat-value">{state.career.label}</span>
+        </div>
         <div className="stat-card">
           <span className="stat-label">
             Havi nettó jövedelem{state.trade?.stage === 'vallalkozo' || state.company ? ' (utolsó hónap)' : ''}
@@ -126,6 +127,14 @@ export function Dashboard({ state, onStateChange }: Props) {
         <div className="stat-card">
           <span className="stat-label">Állampapír</span>
           <span className="stat-value">{formatHuf(state.finances.governmentBonds)}</span>
+        </div>
+        <div className="stat-card">
+          <span className="stat-label">Energia</span>
+          <span className="stat-value">{Math.round(state.player.energy)}/100</span>
+        </div>
+        <div className="stat-card">
+          <span className="stat-label">Kapcsolatok</span>
+          <span className="stat-value">{Math.round(state.player.relationship)}/100</span>
         </div>
       </section>
 
@@ -184,9 +193,14 @@ export function Dashboard({ state, onStateChange }: Props) {
             )}
             {lastReport.careerEvent && <li>Esemény: {lastReport.careerEvent}</li>}
             {lastReport.saasEvent && <li>Esemény: {lastReport.saasEvent}</li>}
+            {lastReport.lifeEvents?.map((event, i) => <li key={`l${i}`}>Esemény: {event}</li>)}
+            {lastReport.relationshipEvent && <li>Esemény: {lastReport.relationshipEvent}</li>}
+            {lastReport.pensionStarted && <li>Esemény: Nyugdíjba mentél.</li>}
           </ul>
         </section>
       )}
+
+      <RelationshipPanel state={state} onStateChange={onStateChange} />
 
       {state.company ? (
         <CompanyPanel

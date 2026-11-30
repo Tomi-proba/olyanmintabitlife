@@ -5,11 +5,14 @@ import {
   STARTING_RENT_HUF,
 } from '../config/economy'
 import { STOCK_INDEX_INITIAL } from '../config/investments'
+import { INFLATION_LONG_RUN_AVERAGE, MORTGAGE_RATE_LONG_RUN_AVERAGE } from '../config/macro'
 import type { DistrictId } from '../config/realEstate'
 import type { CorporateCareerState } from './career'
 import type { CompanyState, HoldingState } from './company'
+import type { MacroRates } from './macro'
 import type { Loan } from './mortgage'
 import { currentPropertyValue, initialMarketState, type MarketState, type Property } from './property'
+import type { PartnerRelationshipState } from './relationships'
 import { createRng } from './rng'
 import type { SaasState } from './saas'
 import type { TradeState } from './trade'
@@ -66,6 +69,15 @@ export type MonthlyReport = {
   saasEvent?: string
   saasMrrHuf?: number
   saasNetIncomeHuf?: number
+  energy?: number
+  relationshipScore?: number
+  overageHours?: number
+  relationshipEvent?: string
+  lifeEvents?: string[] // illness, NAV audit, big order, special assessment, ...
+  pensionStarted?: boolean
+  activeIncomeHuf?: number
+  passiveIncomeHuf?: number
+  companyAutonomyAvg?: number
 }
 
 export type GameState = {
@@ -88,7 +100,13 @@ export type GameState = {
   loans: Loan[]
   realEstateMarket: Record<DistrictId, MarketState>
   stockIndexValue: number
+  macroRates: MacroRates
   hasUsedOtthonStart: boolean
+  relationship?: PartnerRelationshipState
+  totalCareerIncomeHuf: number
+  careerEmployedMonths: number
+  isRetired: boolean
+  pensionHuf?: number
   history: MonthlyReport[]
   gameOver: boolean
 }
@@ -163,7 +181,14 @@ export function initialState(inputs: NewGameInputs): GameState {
     loans: [],
     realEstateMarket: initialMarketState(),
     stockIndexValue: STOCK_INDEX_INITIAL,
+    macroRates: {
+      inflationRate: INFLATION_LONG_RUN_AVERAGE,
+      mortgageBaseRate: MORTGAGE_RATE_LONG_RUN_AVERAGE,
+    },
     hasUsedOtthonStart: false,
+    totalCareerIncomeHuf: 0,
+    careerEmployedMonths: 0,
+    isRetired: false,
     history: [],
     gameOver: false,
   }

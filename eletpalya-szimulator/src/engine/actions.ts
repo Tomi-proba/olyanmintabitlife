@@ -3,14 +3,13 @@
 // continuous monthly tick in nextMonth.ts. Each action is a pure function
 // (state) -> newState, same purity contract as nextMonth.
 import {
-  COMPANY_LOAN_ANNUAL_RATE,
+  COMPANY_LOAN_RATE_SPREAD_OVER_MORTGAGE,
   COMPANY_LOAN_TERM_YEARS,
   COMPANY_PROPERTY_MIN_EQUITY_RATIO,
   MIN_FOUNDING_CAPITAL_HUF,
   PROCESS_INVESTMENT_COST_HUF,
 } from '../config/company'
 import {
-  MORTGAGE_ANNUAL_RATE,
   OTTHON_START_ANNUAL_RATE,
   SZECHENYI_MAX_PLUS_MAX_HUF,
   SZECHENYI_MAX_PLUS_MAX_YEARS,
@@ -34,6 +33,15 @@ import {
   startRecruiting,
 } from './company'
 import { withdrawFromEtf, withdrawFromTbsz } from './investments'
+import {
+  canHaveChild,
+  canMarry,
+  canMoveInTogether,
+  haveChild,
+  marry,
+  moveInTogether,
+  WEDDING_COST,
+} from './relationships'
 import {
   checkMortgageEligibility,
   createCompanyLoan,
@@ -173,7 +181,7 @@ export function buyPropertyAction(
       state.history[state.history.length - 1]?.incomeHuf ?? state.career.netMonthlyIncomeHuf
     const existingMonthlyDebtServiceHuf = state.loans.reduce((sum, l) => sum + l.monthlyPaymentHuf, 0)
     const eligibility = checkMortgageEligibility(priceHuf, netMonthlyIncomeHuf, existingMonthlyDebtServiceHuf)
-    const annualRate = wantsOtthonStart ? OTTHON_START_ANNUAL_RATE : MORTGAGE_ANNUAL_RATE
+    const annualRate = wantsOtthonStart ? OTTHON_START_ANNUAL_RATE : state.macroRates.mortgageBaseRate
     const termMonths = MORTGAGE_TERM_YEARS * 12
     const maxLoanByJtmHuf = maxPrincipalForPayment(
       eligibility.maxAdditionalMonthlyPaymentHuf,
@@ -207,7 +215,13 @@ export function buyPropertyAction(
   const loans = [...state.loans]
   const financedWithOtthonStart = wantsOtthonStart && loanAmountHuf > 1_000
   if (loanAmountHuf > 1_000) {
-    const loan = createMortgage(`loan-${nextLoanId++}`, propertyId, loanAmountHuf, financedWithOtthonStart)
+    const loan = createMortgage(
+      `loan-${nextLoanId++}`,
+      propertyId,
+      loanAmountHuf,
+      financedWithOtthonStart,
+      state.macroRates.mortgageBaseRate,
+    )
     loans.push(loan)
     property.loanId = loan.id
   }
@@ -330,8 +344,9 @@ export function buyCompanyPropertyAction(
 
   let loanAmountHuf = 0
   let arrangementFeeHuf = 0
+  const currentCompanyLoanRate = state.macroRates.mortgageBaseRate + COMPANY_LOAN_RATE_SPREAD_OVER_MORTGAGE
   if (financing.useLoan) {
-    const annualRate = financing.useSzechenyi ? SZECHENYI_MAX_PLUS_RATE : COMPANY_LOAN_ANNUAL_RATE
+    const annualRate = financing.useSzechenyi ? SZECHENYI_MAX_PLUS_RATE : currentCompanyLoanRate
     const termYears = financing.useSzechenyi ? SZECHENYI_MAX_PLUS_MAX_YEARS : COMPANY_LOAN_TERM_YEARS
     const maxByDscrHuf = maxCompanyLoanByDscr(monthlyRentAskingHuf, annualRate, termYears * 12)
     const maxByEquityHuf = priceHuf * (1 - COMPANY_PROPERTY_MIN_EQUITY_RATIO)
@@ -364,7 +379,13 @@ export function buyCompanyPropertyAction(
 
   const loans = [...state.loans]
   if (loanAmountHuf > 1_000) {
-    const loan = createCompanyLoan(`loan-${nextLoanId++}`, propertyId, loanAmountHuf, financing.useSzechenyi)
+    const loan = createCompanyLoan(
+      `loan-${nextLoanId++}`,
+      propertyId,
+      loanAmountHuf,
+      financing.useSzechenyi,
+      currentCompanyLoanRate,
+    )
     loans.push(loan)
     property.loanId = loan.id
   }
@@ -438,5 +459,31 @@ export function sellSaasAction(state: GameState): GameState {
     ...state,
     saas: undefined,
     finances: { ...state.finances, cash: state.finances.cash + saleValueHuf },
+  }
+}
+
+// --- Magánélet: összeköltözés, házasság, gyerek ---
+
+export function moveInTogetherAction(state: GameState): GameState {
+  if (!state.relationship || !canMoveInTogether(state.relationship)) return state
+  return { ...state, relationship: moveInTogether(state.relationship) }
+}
+
+export function proposeMarriageAction(state: GameState): GameState {
+  if (!state.relationship || !canMarry(state.relationship) || state.finances.cash < WEDDING_COST) return state
+  return {
+    ...state,
+    finances: { ...state.finances, cash: state.finances.cash - WEDDING_COST },
+    relationship: marry(state.relationship),
+  }
+}
+
+export function haveChildAction(state: GameState): GameState {
+  if (!state.relationship || !canHaveChild(state.relationship)) return state
+  const result = haveChild(state.relationship)
+  return {
+    ...state,
+    relationship: result.next,
+    finances: { ...state.finances, cash: state.finances.cash - result.netOneTimeCostHuf },
   }
 }

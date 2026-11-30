@@ -74,8 +74,13 @@ export function createMortgage(
   propertyId: string,
   principalHuf: number,
   isOtthonStart: boolean,
+  // The current macro mortgage rate for new, non-subsidized loans - Otthon
+  // Start keeps its own fixed subsidized rate regardless of the market.
+  // Defaults to the long-run constant when the caller doesn't track a
+  // live macro rate (e.g. in older tests).
+  currentMarketRate: number = MORTGAGE_ANNUAL_RATE,
 ): Loan {
-  const annualRate = isOtthonStart ? OTTHON_START_ANNUAL_RATE : MORTGAGE_ANNUAL_RATE
+  const annualRate = isOtthonStart ? OTTHON_START_ANNUAL_RATE : currentMarketRate
   const termMonths = MORTGAGE_TERM_YEARS * 12
   return {
     id,
@@ -131,8 +136,9 @@ export function createCompanyLoan(
   propertyId: string,
   principalHuf: number,
   useSzechenyi: boolean,
+  currentMarketRate: number = COMPANY_LOAN_ANNUAL_RATE,
 ): Loan {
-  const annualRate = useSzechenyi ? SZECHENYI_MAX_PLUS_RATE : COMPANY_LOAN_ANNUAL_RATE
+  const annualRate = useSzechenyi ? SZECHENYI_MAX_PLUS_RATE : currentMarketRate
   const termYears = useSzechenyi ? SZECHENYI_MAX_PLUS_MAX_YEARS : COMPANY_LOAN_TERM_YEARS
   const termMonths = termYears * 12
   return {

@@ -55,9 +55,11 @@ export const DIVIDEND_SZOCHO_ANNUAL_CAP_HUF = 2_300_000
 
 // Céges (nem Széchenyi) ingatlanhitel - nincs JTM, DSCR-korlátos (lásd
 // economy.ts DSCR_MINIMUM_RATIO), legalább 20-30% önerővel.
-// ASSUMPTION: egy piaci, nem támogatott céges jelzáloghitel kamata és
-// futamideje, a személyi hitelnél jellemzően valamivel drágább/rövidebb.
-export const COMPANY_LOAN_ANNUAL_RATE = 0.075
+// ASSUMPTION: egy piaci, nem támogatott céges jelzáloghitel kamata a
+// mindenkori lakáshitel-irányadó kamat + felár, a futamidő a személyi
+// hitelnél jellemzően rövidebb.
+export const COMPANY_LOAN_RATE_SPREAD_OVER_MORTGAGE = 0.015
+export const COMPANY_LOAN_ANNUAL_RATE = 0.06 + COMPANY_LOAN_RATE_SPREAD_OVER_MORTGAGE // fallback a statikus konstanshoz, ha nincs élő makróráta
 export const COMPANY_LOAN_TERM_YEARS = 15
 // ASSUMPTION: a "20-30%+ önerő" sáv középértéke, önerő-oldalról korlátozva
 // a hitelösszeget a DSCR-korláton felül is.
