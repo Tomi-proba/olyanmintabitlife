@@ -46,6 +46,20 @@ export type CompanyState = {
   departments: Partial<Record<TradeType, Department>>
 }
 
+// A holding Kft.: no departments/employees of its own (per the spec, it
+// exists to receive dividends from the operating company tax-free and to
+// hold investments such as property). Its own property income is still
+// taxed at the corporate level (TAO/KIVA), same as the operating company.
+export type HoldingState = {
+  stage: 'holding'
+  taxRegime: CorporateTaxRegime
+  cashHuf: number
+}
+
+export function foundHolding(taxRegime: CorporateTaxRegime): HoldingState {
+  return { stage: 'holding', taxRegime, cashHuf: 0 }
+}
+
 let nextEmployeeId = 1
 export function resetEmployeeIdCounterForTests(): void {
   nextEmployeeId = 1
@@ -249,7 +263,12 @@ export type CompanyMonthResult = {
   events: string[]
 }
 
-export function advanceCompanyMonth(company: CompanyState, monthIndex0to11: number, rng: Rng): CompanyMonthResult {
+export function advanceCompanyMonth(
+  company: CompanyState,
+  monthIndex0to11: number,
+  rng: Rng,
+  externalProfitHuf = 0,
+): CompanyMonthResult {
   const departmentKeys = Object.keys(company.departments) as TradeType[]
   const expansionPenaltyActive =
     departmentKeys.length > 1 &&
@@ -278,7 +297,7 @@ export function advanceCompanyMonth(company: CompanyState, monthIndex0to11: numb
   }
 
   const totalCostsHuf = totalWageCostHuf + totalOtherCostHuf + ACCOUNTANT_MONTHLY_FEE_HUF
-  const profitHuf = totalRevenueHuf - totalCostsHuf
+  const profitHuf = totalRevenueHuf - totalCostsHuf + externalProfitHuf
   const tax = calculateCorporateTax(profitHuf, company.taxRegime)
 
   return {

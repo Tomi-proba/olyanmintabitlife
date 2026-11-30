@@ -50,7 +50,11 @@ src/
                                szimulációja, vételi költségek, eladás +
                                tőkenyereség-adó
     mortgage.ts               Annuitásos törlesztő-számítás, JTM/HFM
-                               jogosultság, Otthon Start, előtörlesztés
+                               jogosultság, Otthon Start, előtörlesztés,
+                               céges hitel (DSCR), Széchenyi MAX+
+    investments.ts            Tőzsdeindex (drift+volatilitás+válság),
+                               ETF/TBSZ egyenleg és költségalap-követés,
+                               kivétel-adózás
     actions.ts             Diszkrét, egyszeri döntések (képzés indítása,
                             vállalkozóvá válás, Kft. alapítása,
                             alkalmazott/művezető felvétele, ...) - külön a
@@ -68,6 +72,8 @@ src/
     realEstate.ts     Kerületenkénti induló ár/m²/bérleti díj és piaci
                      ciklus paraméterek, bérbeadási/karbantartási
                      költségek, tőkenyereség-adó sávok, hitel futamidő.
+    investments.ts    Tőzsdeindex drift/volatilitás/válság-paraméterek,
+                     TBSZ 5 éves adómentességi küszöb.
   state/
     persistence.ts  localStorage mentési helyek + JSON export/import
   ui/             React komponensek (StartScreen, Dashboard, TradePanel,
@@ -120,9 +126,23 @@ a `nextMonth`-on mennek keresztül, hanem saját tiszta függvények
   véletlen javítási/bérlőkár-események, állapotromlás; eladáskor az
   5 évnél rövidebb tartásra a valós, évente csökkenő adóköteles
   hányaddal számolt nyereségadó (5 év után adómentes).
-- **Phase 5–7** — tervezve, lásd a feladatleírást: tőzsde/céges
-  hitel/holding; diplomás karrier és SaaS mellékvállalkozás; véletlen
-  események, magánélet, életösszefoglaló és sanity-check tesztek.
+- **Phase 5 (kész)** — tőzsdeindex (drift + szinuszos/zajos volatilitás +
+  ritka, nagy esésű válság-hónapok); ETF (sima brókerszámla, 15% SZJA
+  csak a kivett nyereségrészre) és TBSZ (5 év töretlen tartás után a
+  nyereség teljesen adómentes, korábbi feltöréskor a normál adó
+  érvényes) — mindkettő ugyanazt a piaci hozamot követi, külön
+  költségalap-nyilvántartással. Céges ingatlanhitel: nincs JTM, a
+  bérleti díjnak legalább 130%-ban (DSCR) fedeznie kell a törlesztőt,
+  min. 25% önerő, plusz a Széchenyi Mikrohitel MAX+ (fix 3%, max. 100M
+  Ft, max. 10 év, 2% szerződési díj max. 2M Ft-ig). Holding struktúra:
+  egy második Kft., amelybe a működő céged osztaléka adómentesen
+  átvihető (`transferToHoldingHuf`), és amelyik saját maga is vehet
+  ingatlant — a 15% SZJA + 13% szocho (éves plafonnal) csak akkor
+  merül fel, ha magánszemélyként veszel ki pénzt akár a működő cégből,
+  akár a holdingból.
+- **Phase 6–7** — tervezve, lásd a feladatleírást: diplomás karrier és
+  SaaS mellékvállalkozás; véletlen események, magánélet,
+  életösszefoglaló és sanity-check tesztek.
 
 ## Ismert egyszerűsítések
 
@@ -144,9 +164,16 @@ a `nextMonth`-on mennek keresztül, hanem saját tiszta függvények
   (a valós KIVA alapja ennél árnyaltabb, pénzforgalom-szemléletű).
 - A lakáshitel egységesen 20 éves futamidővel (10+ éves kamatfixálás
   sávja) van modellezve; a rövidebb futamidőkhöz tartozó eltérő JTM-
-  limit nincs külön kezelve. Céges (DSCR-alapú) ingatlanhitel és
-  holdingstruktúra Phase 5-ben.
+  limit nincs külön kezelve.
 - Az ingatlan-eladásnál nincs külön ügynöki jutalék/értékesítési
   költség, csak a tőkenyereség-adó.
 - A piaci ciklus/zaj paraméterei (amplitúdó, periódus, szórás) ASSUMPTION
   becslések, nem kalibráltak valós historikus adatsorra.
+- A céges/holding tulajdonú bérbeadás egyszerűsítve kerül a TAO/KIVA
+  alapba (a törlesztő kamat/tőke része nincs külön választva a valós
+  könyvelési kamat-levonhatósághoz képest).
+- A TBSZ a valós 3 lépcsős (3 év/10%, 5 év/0%) rendszer helyett
+  egyszerűsítve, bináris 0%/15% szabályként van modellezve 5 év
+  határnál.
+- A tőzsdeindex egyetlen, diverzifikált globális részvény-ETF-et
+  reprezentál (nincs eszközosztály-választás, kötvényalap stb.).

@@ -1,13 +1,20 @@
 import { useState } from 'react'
-import { AUTONOMY_THRESHOLD_FOR_SAFE_EXPANSION, PROCESS_INVESTMENT_COST_HUF } from '../config/company'
+import { AUTONOMY_THRESHOLD_FOR_SAFE_EXPANSION, MIN_FOUNDING_CAPITAL_HUF, PROCESS_INVESTMENT_COST_HUF } from '../config/company'
 import { TRADES, type TradeType } from '../config/trades'
-import { hireEmployeeAction, hireForemanAction, investInProcessesAction } from '../engine/actions'
+import {
+  foundHoldingAction,
+  hireEmployeeAction,
+  hireForemanAction,
+  investInProcessesAction,
+} from '../engine/actions'
 import type { GameState } from '../engine/state'
+import { CompanyPropertyBuyForm } from './CompanyPropertyBuyForm'
 import { formatHuf } from './formatters'
 
 export type CompanyDecisions = {
   hourlyRateHufByDepartment: Partial<Record<TradeType, number>>
   dividendWithdrawalHuf: number
+  transferToHoldingHuf: number
 }
 
 type Props = {
@@ -117,6 +124,40 @@ export function CompanyPanel({ state, onStateChange, decisions, onDecisionsChang
       {lastReport?.dividendNetHuf !== undefined && (
         <p>Előző havi nettó osztalék (SZJA+szocho után): {formatHuf(lastReport.dividendNetHuf)}</p>
       )}
+
+      <CompanyPropertyBuyForm state={state} owner="company" onStateChange={onStateChange} />
+
+      <div className="holding-transfer">
+        <h4>Holding</h4>
+        {state.holding ? (
+          <label>
+            Átutalás a holdingba (adómentes, Ft/hó)
+            <input
+              type="number"
+              min={0}
+              step={100_000}
+              value={decisions.transferToHoldingHuf}
+              onChange={(e) =>
+                onDecisionsChange({ ...decisions, transferToHoldingHuf: Number(e.target.value) || 0 })
+              }
+            />
+          </label>
+        ) : (
+          <>
+            <p>
+              A holding Kft. adómentesen fogadhatja a működő céged osztalékát, és abból vásárolhat
+              ingatlant - a személyi SZJA+szocho csak akkor merül fel, ha a holdingból magánszemélyként
+              veszel ki pénzt.
+            </p>
+            <button
+              disabled={state.finances.cash < MIN_FOUNDING_CAPITAL_HUF}
+              onClick={() => onStateChange(foundHoldingAction(state, 'tao'))}
+            >
+              Holding alapítása ({formatHuf(MIN_FOUNDING_CAPITAL_HUF)} törzstőke)
+            </button>
+          </>
+        )}
+      </div>
     </div>
   )
 }

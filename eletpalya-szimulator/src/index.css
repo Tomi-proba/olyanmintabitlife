@@ -483,3 +483,83 @@ button:disabled {
 .prepay-row button:hover {
   background: #1d4ed8;
 }
+
+.holding-transfer,
+.company-property-buy-form,
+.investments-panel,
+.holding-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.holding-panel,
+.investments-panel {
+  background: white;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.company-property-buy-form {
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.company-property-buy-form label,
+.holding-transfer label,
+.investment-account label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  max-width: 320px;
+}
+
+.company-property-buy-form input[type='number'],
+.company-property-buy-form select,
+.holding-transfer input[type='number'],
+.investment-account input[type='number'] {
+  padding: 8px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+.company-property-buy-form button,
+.holding-transfer button,
+.investment-account button {
+  align-self: flex-start;
+  background: #2563eb;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.company-property-buy-form button:hover,
+.holding-transfer button:hover,
+.investment-account button:hover {
+  background: #1d4ed8;
+}
+
+.investment-account {
+  border-top: 1px solid #e5e7eb;
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.withdraw-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}

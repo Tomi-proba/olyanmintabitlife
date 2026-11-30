@@ -2,8 +2,21 @@
 // (start a training, register as a sole trader, ...), as opposed to the
 // continuous monthly tick in nextMonth.ts. Each action is a pure function
 // (state) -> newState, same purity contract as nextMonth.
-import { MIN_FOUNDING_CAPITAL_HUF, PROCESS_INVESTMENT_COST_HUF } from '../config/company'
-import { MORTGAGE_ANNUAL_RATE, OTTHON_START_ANNUAL_RATE } from '../config/economy'
+import {
+  COMPANY_LOAN_ANNUAL_RATE,
+  COMPANY_LOAN_TERM_YEARS,
+  COMPANY_PROPERTY_MIN_EQUITY_RATIO,
+  MIN_FOUNDING_CAPITAL_HUF,
+  PROCESS_INVESTMENT_COST_HUF,
+} from '../config/company'
+import {
+  MORTGAGE_ANNUAL_RATE,
+  OTTHON_START_ANNUAL_RATE,
+  SZECHENYI_MAX_PLUS_MAX_HUF,
+  SZECHENYI_MAX_PLUS_MAX_YEARS,
+  SZECHENYI_MAX_PLUS_RATE,
+} from '../config/economy'
+import { TBSZ_EXEMPT_AFTER_YEARS } from '../config/investments'
 import {
   MORTGAGE_TERM_YEARS,
   OTTHON_START_MAX_PROPERTY_VALUE_HUF,
@@ -14,21 +27,27 @@ import { TRADES, type TradeType } from '../config/trades'
 import {
   emptyDepartment,
   foundCompany,
+  foundHolding,
   hireForeman,
   investInProcesses,
   startRecruiting,
 } from './company'
+import { withdrawFromEtf, withdrawFromTbsz } from './investments'
 import {
   checkMortgageEligibility,
+  createCompanyLoan,
   createMortgage,
+  maxCompanyLoanByDscr,
   maxPrincipalForPayment,
   prepayLoan,
+  szechenyiArrangementFee,
 } from './mortgage'
 import {
   calculatePurchaseCosts,
   calculateSaleResult,
   currentPropertyValue,
   type Property,
+  type PropertyOwnerType,
 } from './property'
 import type { CorporateTaxRegime } from './tax'
 import { canBecomeSoleTrader, startSoleTrader, startTradeTraining, type TrainingFormat } from './trade'
@@ -175,6 +194,7 @@ export function buyPropertyAction(
     purchasePriceHuf: priceHuf,
     purchaseDate: state.date,
     isRental,
+    ownerType: 'personal',
     monthlyRentAskingHuf: sizeSqm * market.rentPerSqmMonthlyHuf,
     isOccupied: false,
     vacantMonthsStreak: 0,
@@ -230,3 +250,138 @@ export function prepayMortgageAction(state: GameState, loanId: string, amountHuf
     loans: state.loans.map((l) => (l.id === loanId ? prepayLoan(l, amountHuf) : l)),
   }
 }
+
+// --- Befektetések (ETF/TBSZ) ---
+
+export function openTbszAction(state: GameState): GameState {
+  if (state.finances.tbszOpenedDate) return state
+  return { ...state, finances: { ...state.finances, tbszOpenedDate: state.date } }
+}
+
+export function withdrawEtfAction(state: GameState, amountHuf: number): GameState {
+  if (amountHuf <= 0) return state
+  const result = withdrawFromEtf(state.finances.etfBalanceHuf, state.finances.etfCostBasisHuf, amountHuf)
+  return {
+    ...state,
+    finances: {
+      ...state.finances,
+      cash: state.finances.cash + result.netHuf,
+      etfBalanceHuf: result.remainingBalanceHuf,
+      etfCostBasisHuf: result.remainingCostBasisHuf,
+    },
+  }
+}
+
+export function withdrawTbszAction(state: GameState, amountHuf: number): GameState {
+  if (amountHuf <= 0 || !state.finances.tbszOpenedDate) return state
+  const result = withdrawFromTbsz(
+    state.finances.tbszBalanceHuf,
+    state.finances.tbszCostBasisHuf,
+    amountHuf,
+    state.finances.tbszOpenedDate,
+    state.date,
+  )
+  const closingOut = result.remainingBalanceHuf <= 0.01
+  return {
+    ...state,
+    finances: {
+      ...state.finances,
+      cash: state.finances.cash + result.netHuf,
+      tbszBalanceHuf: result.remainingBalanceHuf,
+      tbszCostBasisHuf: result.remainingCostBasisHuf,
+      tbszOpenedDate: closingOut ? undefined : state.finances.tbszOpenedDate,
+    },
+  }
+}
+
+// --- Holding ---
+
+export function foundHoldingAction(state: GameState, taxRegime: CorporateTaxRegime): GameState {
+  if (!state.company || state.holding || state.finances.cash < MIN_FOUNDING_CAPITAL_HUF) return state
+  return {
+    ...state,
+    finances: { ...state.finances, cash: state.finances.cash - MIN_FOUNDING_CAPITAL_HUF },
+    holding: foundHolding(taxRegime),
+  }
+}
+
+// --- Céges/holding tulajdonú ingatlan (DSCR, Széchenyi MAX+) ---
+
+export type CompanyPropertyFinancing = { useLoan: boolean; useSzechenyi: boolean }
+
+export function buyCompanyPropertyAction(
+  state: GameState,
+  owner: Extract<PropertyOwnerType, 'company' | 'holding'>,
+  district: DistrictId,
+  sizeSqm: number,
+  monthlyRentAskingHuf: number,
+  financing: CompanyPropertyFinancing,
+): GameState {
+  const entity = owner === 'company' ? state.company : state.holding
+  if (!entity) return state
+  const availableCashHuf = owner === 'company' ? state.company!.companyCashHuf : state.holding!.cashHuf
+
+  const market = state.realEstateMarket[district]
+  const priceHuf = sizeSqm * market.pricePerSqmHuf
+  const costs = calculatePurchaseCosts(priceHuf, sizeSqm, true)
+
+  let loanAmountHuf = 0
+  let arrangementFeeHuf = 0
+  if (financing.useLoan) {
+    const annualRate = financing.useSzechenyi ? SZECHENYI_MAX_PLUS_RATE : COMPANY_LOAN_ANNUAL_RATE
+    const termYears = financing.useSzechenyi ? SZECHENYI_MAX_PLUS_MAX_YEARS : COMPANY_LOAN_TERM_YEARS
+    const maxByDscrHuf = maxCompanyLoanByDscr(monthlyRentAskingHuf, annualRate, termYears * 12)
+    const maxByEquityHuf = priceHuf * (1 - COMPANY_PROPERTY_MIN_EQUITY_RATIO)
+    loanAmountHuf = Math.max(0, Math.min(maxByDscrHuf, maxByEquityHuf, priceHuf))
+    if (financing.useSzechenyi) {
+      loanAmountHuf = Math.min(loanAmountHuf, SZECHENYI_MAX_PLUS_MAX_HUF)
+      arrangementFeeHuf = szechenyiArrangementFee(loanAmountHuf)
+    }
+  }
+
+  const downPaymentHuf = priceHuf - loanAmountHuf
+  const totalCashNeededHuf =
+    downPaymentHuf + costs.transferTaxHuf + costs.legalFeeHuf + costs.furnishingHuf + arrangementFeeHuf
+  if (totalCashNeededHuf > availableCashHuf) return state
+
+  const propertyId = `prop-${nextPropertyId++}`
+  const property: Property = {
+    id: propertyId,
+    district,
+    sizeSqm,
+    purchasePriceHuf: priceHuf,
+    purchaseDate: state.date,
+    isRental: true,
+    ownerType: owner,
+    monthlyRentAskingHuf,
+    isOccupied: false,
+    vacantMonthsStreak: 0,
+    conditionScore: 100,
+  }
+
+  const loans = [...state.loans]
+  if (loanAmountHuf > 1_000) {
+    const loan = createCompanyLoan(`loan-${nextLoanId++}`, propertyId, loanAmountHuf, financing.useSzechenyi)
+    loans.push(loan)
+    property.loanId = loan.id
+  }
+
+  if (owner === 'company') {
+    return {
+      ...state,
+      company: { ...state.company!, companyCashHuf: availableCashHuf - totalCashNeededHuf },
+      properties: [...state.properties, property],
+      loans,
+    }
+  }
+  return {
+    ...state,
+    holding: { ...state.holding!, cashHuf: availableCashHuf - totalCashNeededHuf },
+    properties: [...state.properties, property],
+    loans,
+  }
+}
+
+// Re-exported so UI code doesn't need to know TBSZ_EXEMPT_AFTER_YEARS lives
+// in the investments config.
+export const TBSZ_LOCK_YEARS = TBSZ_EXEMPT_AFTER_YEARS

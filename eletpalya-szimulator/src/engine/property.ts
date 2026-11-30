@@ -20,7 +20,7 @@ import {
   RENTAL_COST_RATIO_DEFAULT,
 } from '../config/economy'
 import type { GameDate } from './state'
-import type { Rng } from './rng'
+import { gaussianNoise, type Rng } from './rng'
 
 export type MarketState = {
   pricePerSqmHuf: number
@@ -60,13 +60,7 @@ export function advanceMarket(
   return result
 }
 
-function gaussianNoise(rng: Rng): number {
-  // Box-Muller, using the engine's own uniform PRNG so the whole
-  // simulation stays seeded/deterministic.
-  const u1 = Math.max(1e-9, rng.next())
-  const u2 = rng.next()
-  return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2)
-}
+export type PropertyOwnerType = 'personal' | 'company' | 'holding'
 
 export type Property = {
   id: string
@@ -75,6 +69,7 @@ export type Property = {
   purchasePriceHuf: number
   purchaseDate: GameDate
   isRental: boolean // false = saját lakhatás (no rental income, replaces living cost)
+  ownerType: PropertyOwnerType
   monthlyRentAskingHuf: number
   isOccupied: boolean
   vacantMonthsStreak: number
@@ -156,8 +151,11 @@ export function advancePropertyMonth(
   }
 
   const rentalIncomeHuf = isOccupied ? property.monthlyRentAskingHuf : 0
+  // Personal SZJA (10% deemed cost ratio) only applies to a privately-held
+  // rental; a company/holding-owned one is taxed once, at the corporate
+  // level, as part of that entity's own TAO/KIVA profit (see nextMonth.ts).
   const taxableBaseHuf = rentalIncomeHuf * (1 - RENTAL_COST_RATIO_DEFAULT)
-  const szjaOnRentHuf = taxableBaseHuf * PERSONAL_INCOME_TAX_RATE
+  const szjaOnRentHuf = property.ownerType === 'personal' ? taxableBaseHuf * PERSONAL_INCOME_TAX_RATE : 0
 
   if (isOccupied && rng.next() < REPAIR_EVENT_CHANCE_PER_MONTH) {
     repairCostHuf += randomInRange(rng, REPAIR_EVENT_COST_RANGE_HUF)

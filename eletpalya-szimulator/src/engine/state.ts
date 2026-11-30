@@ -4,8 +4,9 @@ import {
   SIMULATION_START_YEAR,
   STARTING_RENT_HUF,
 } from '../config/economy'
+import { STOCK_INDEX_INITIAL } from '../config/investments'
 import type { DistrictId } from '../config/realEstate'
-import type { CompanyState } from './company'
+import type { CompanyState, HoldingState } from './company'
 import type { Loan } from './mortgage'
 import { currentPropertyValue, initialMarketState, type MarketState, type Property } from './property'
 import { createRng } from './rng'
@@ -24,8 +25,11 @@ export type PlayerStats = {
 export type Finances = {
   cash: number
   governmentBonds: number
-  etf: number
-  tbsz: number
+  etfBalanceHuf: number
+  etfCostBasisHuf: number
+  tbszBalanceHuf: number
+  tbszCostBasisHuf: number
+  tbszOpenedDate?: GameDate
 }
 
 // Phase 1 only has the "gyakornok" career stage; later phases extend this
@@ -52,6 +56,10 @@ export type MonthlyReport = {
   rentalIncomeHuf?: number
   mortgagePaymentHuf?: number
   propertyEvents?: string[]
+  stockMarketReturn?: number
+  stockMarketCrash?: boolean
+  holdingProfitHuf?: number
+  holdingDividendNetHuf?: number
 }
 
 export type GameState = {
@@ -65,10 +73,12 @@ export type GameState = {
   livingCostHuf: number
   trade?: TradeState
   company?: CompanyState
+  holding?: HoldingState
   dividendSzochoPaidThisYearHuf: number
   properties: Property[]
   loans: Loan[]
   realEstateMarket: Record<DistrictId, MarketState>
+  stockIndexValue: number
   hasUsedOtthonStart: boolean
   history: MonthlyReport[]
   gameOver: boolean
@@ -88,11 +98,19 @@ export type Decisions = {
   company?: {
     hourlyRateHufByDepartment: Partial<Record<string, number>>
     dividendWithdrawalHuf: number
+    // Tax-free transfer of company cash into the holding (if one exists).
+    transferToHoldingHuf?: number
+  }
+  // Only read while state.holding exists.
+  holding?: {
+    dividendWithdrawalHuf: number
   }
   // Keyed by property id; only properties that are rented out read this.
   rentAskingByPropertyId?: Partial<Record<string, number>>
   // Keyed by loan id; extra one-off principal repayment this month.
   prepaymentByLoanId?: Partial<Record<string, number>>
+  etfContributionHuf?: number
+  tbszContributionHuf?: number
 }
 
 export type NewGameInputs = {
@@ -113,8 +131,10 @@ export function initialState(inputs: NewGameInputs): GameState {
     finances: {
       cash: inputs.startingSavingsHuf,
       governmentBonds: 0,
-      etf: 0,
-      tbsz: 0,
+      etfBalanceHuf: 0,
+      etfCostBasisHuf: 0,
+      tbszBalanceHuf: 0,
+      tbszCostBasisHuf: 0,
     },
     career: {
       label: 'Gyakornok',
@@ -126,6 +146,7 @@ export function initialState(inputs: NewGameInputs): GameState {
     properties: [],
     loans: [],
     realEstateMarket: initialMarketState(),
+    stockIndexValue: STOCK_INDEX_INITIAL,
     hasUsedOtthonStart: false,
     history: [],
     gameOver: false,
@@ -141,9 +162,10 @@ export function netWorth(state: GameState): number {
   return (
     state.finances.cash +
     state.finances.governmentBonds +
-    state.finances.etf +
-    state.finances.tbsz +
+    state.finances.etfBalanceHuf +
+    state.finances.tbszBalanceHuf +
     (state.company?.companyCashHuf ?? 0) +
+    (state.holding?.cashHuf ?? 0) +
     propertyValueHuf -
     loanBalanceHuf
   )

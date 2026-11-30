@@ -3,6 +3,8 @@ import { nextMonth } from '../engine/nextMonth'
 import { createRng } from '../engine/rng'
 import { type Decisions, type GameState, netWorth } from '../engine/state'
 import { CompanyPanel, type CompanyDecisions } from './CompanyPanel'
+import { HoldingPanel, type HoldingDecisions } from './HoldingPanel'
+import { InvestmentsPanel, type InvestmentDecisions } from './InvestmentsPanel'
 import { NetWorthChart } from './NetWorthChart'
 import { PropertiesPanel, type PropertyDecisions } from './PropertiesPanel'
 import { SaveLoadPanel } from './SaveLoadPanel'
@@ -30,10 +32,20 @@ export function Dashboard({ state, onStateChange }: Props) {
   const [companyDecisions, setCompanyDecisions] = useState<CompanyDecisions>({
     hourlyRateHufByDepartment: {},
     dividendWithdrawalHuf: 0,
+    transferToHoldingHuf: 0,
+  })
+
+  const [holdingDecisions, setHoldingDecisions] = useState<HoldingDecisions>({
+    dividendWithdrawalHuf: 0,
   })
 
   const [propertyDecisions, setPropertyDecisions] = useState<PropertyDecisions>({
     rentAskingByPropertyId: {},
+  })
+
+  const [investmentDecisions, setInvestmentDecisions] = useState<InvestmentDecisions>({
+    etfContributionHuf: 0,
+    tbszContributionHuf: 0,
   })
 
   function decisions(): Decisions {
@@ -46,9 +58,13 @@ export function Dashboard({ state, onStateChange }: Props) {
               Record<string, number>
             >,
             dividendWithdrawalHuf: companyDecisions.dividendWithdrawalHuf,
+            transferToHoldingHuf: companyDecisions.transferToHoldingHuf,
           }
         : undefined,
+      holding: state.holding ? { dividendWithdrawalHuf: holdingDecisions.dividendWithdrawalHuf } : undefined,
       rentAskingByPropertyId: propertyDecisions.rentAskingByPropertyId,
+      etfContributionHuf: investmentDecisions.etfContributionHuf,
+      tbszContributionHuf: investmentDecisions.tbszContributionHuf,
     }
   }
 
@@ -152,6 +168,15 @@ export function Dashboard({ state, onStateChange }: Props) {
             {lastReport.mortgagePaymentHuf !== undefined && (
               <li>Hiteltörlesztés: {formatHuf(lastReport.mortgagePaymentHuf)}</li>
             )}
+            {lastReport.stockMarketReturn !== undefined && (
+              <li>
+                Tőzsdeindex havi hozama: {(lastReport.stockMarketReturn * 100).toFixed(1)}%
+                {lastReport.stockMarketCrash ? ' (esés)' : ''}
+              </li>
+            )}
+            {lastReport.holdingProfitHuf !== undefined && (
+              <li>Holding adózott nyereség: {formatHuf(lastReport.holdingProfitHuf)}</li>
+            )}
           </ul>
         </section>
       )}
@@ -172,11 +197,27 @@ export function Dashboard({ state, onStateChange }: Props) {
         />
       )}
 
+      {state.holding && (
+        <HoldingPanel
+          state={state}
+          onStateChange={onStateChange}
+          decisions={holdingDecisions}
+          onDecisionsChange={setHoldingDecisions}
+        />
+      )}
+
       <PropertiesPanel
         state={state}
         onStateChange={onStateChange}
         decisions={propertyDecisions}
         onDecisionsChange={setPropertyDecisions}
+      />
+
+      <InvestmentsPanel
+        state={state}
+        onStateChange={onStateChange}
+        decisions={investmentDecisions}
+        onDecisionsChange={setInvestmentDecisions}
       />
 
       <SaveLoadPanel state={state} onLoad={onStateChange} />

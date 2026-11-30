@@ -52,3 +52,13 @@ export const DIVIDEND_SZOCHO_RATE = 0.13
 // ASSUMPTION: 2026-re becsült szochó-plafon (a fizetendő szochó éves
 // felső korlátja); itt havi, 1/12-ed arányosan alkalmazva.
 export const DIVIDEND_SZOCHO_ANNUAL_CAP_HUF = 2_300_000
+
+// Céges (nem Széchenyi) ingatlanhitel - nincs JTM, DSCR-korlátos (lásd
+// economy.ts DSCR_MINIMUM_RATIO), legalább 20-30% önerővel.
+// ASSUMPTION: egy piaci, nem támogatott céges jelzáloghitel kamata és
+// futamideje, a személyi hitelnél jellemzően valamivel drágább/rövidebb.
+export const COMPANY_LOAN_ANNUAL_RATE = 0.075
+export const COMPANY_LOAN_TERM_YEARS = 15
+// ASSUMPTION: a "20-30%+ önerő" sáv középértéke, önerő-oldalról korlátozva
+// a hitelösszeget a DSCR-korláton felül is.
+export const COMPANY_PROPERTY_MIN_EQUITY_RATIO = 0.25

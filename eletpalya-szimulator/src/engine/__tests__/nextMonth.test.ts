@@ -80,7 +80,7 @@ describe('nextMonth', () => {
     const state = initialState({ netMonthlyIncomeHuf: 500_000, weeklyHours: 20, startingSavingsHuf: 20_000 })
     const after = nextMonth(state, { bondAllocationRatio: 0.5 }, freshRng())
     expect(netWorth(after)).toBeCloseTo(
-      after.finances.cash + after.finances.governmentBonds + after.finances.etf + after.finances.tbsz,
+      after.finances.cash + after.finances.governmentBonds + after.finances.etfBalanceHuf + after.finances.tbszBalanceHuf,
       6,
     )
     expect(after.history[0].netWorthHuf).toBeCloseTo(netWorth(after), 6)

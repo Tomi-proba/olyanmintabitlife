@@ -1,10 +1,11 @@
 import { ANNUAL_INFLATION_RATE, GOVERNMENT_BOND_ANNUAL_RATE, MAX_AGE } from '../config/economy'
 import { advanceCompanyMonth, type CompanyState } from './company'
+import { advanceInvestments } from './investments'
 import { advanceLoanMonth, prepayLoan, type Loan } from './mortgage'
-import { advanceMarket, advancePropertyMonth } from './property'
+import { advanceMarket, advancePropertyMonth, type PropertyOwnerType } from './property'
 import type { Rng } from './rng'
 import { type Decisions, type GameState, type MonthlyReport, netWorth } from './state'
-import { calculateDividendTax } from './tax'
+import { calculateCorporateTax, calculateDividendTax } from './tax'
 import { advanceTradeForMonth } from './trade'
 
 function applyHourlyRateDecisions(company: CompanyState, decisions: Decisions['company']): CompanyState {
@@ -41,17 +42,88 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
   )
   const career = tradeResult.career
 
+  const realEstateMarket = advanceMarket(state.realEstateMarket, rng)
+
+  // --- Properties: split by owner, since a company/holding-owned rental's
+  // profit is taxed once at the corporate level (TAO/KIVA), not via the
+  // personal 15% SZJA rental rule. ---
+  let personalRentalIncomeHuf = 0
+  let personalSzjaOnRentHuf = 0
+  let personalCondoFeeHuf = 0
+  let personalRepairCostHuf = 0
+  let companyPropertyProfitHuf = 0
+  let holdingPropertyProfitHuf = 0
+  const propertyEvents: string[] = []
+  const properties = state.properties.map((property) => {
+    const rentOverride = decisions.rentAskingByPropertyId?.[property.id]
+    const withRent =
+      typeof rentOverride === 'number' ? { ...property, monthlyRentAskingHuf: rentOverride } : property
+    const result = advancePropertyMonth(withRent, realEstateMarket, rng)
+    if (result.event) propertyEvents.push(result.event)
+    if (property.ownerType === 'personal') {
+      personalRentalIncomeHuf += result.rentalIncomeHuf
+      personalSzjaOnRentHuf += result.szjaOnRentHuf
+      personalCondoFeeHuf += result.condoFeeAndInsuranceHuf
+      personalRepairCostHuf += result.repairCostHuf
+    } else {
+      const netContributionHuf = result.rentalIncomeHuf - result.condoFeeAndInsuranceHuf - result.repairCostHuf
+      if (property.ownerType === 'company') companyPropertyProfitHuf += netContributionHuf
+      else holdingPropertyProfitHuf += netContributionHuf
+    }
+    return result.property
+  })
+
+  const ownerTypeByLoanId = new Map<string, PropertyOwnerType>(
+    properties.filter((p) => p.loanId).map((p) => [p.loanId as string, p.ownerType]),
+  )
+
+  let personalMortgagePaymentHuf = 0
+  let personalPrepaymentHuf = 0
+  let companyLoanPaymentHuf = 0
+  let holdingLoanPaymentHuf = 0
+  const loans: Loan[] = []
+  for (const loan of state.loans) {
+    const ownerType = ownerTypeByLoanId.get(loan.id) ?? 'personal'
+    const requestedPrepayHuf = Math.max(0, decisions.prepaymentByLoanId?.[loan.id] ?? 0)
+    const appliedPrepayHuf = Math.min(requestedPrepayHuf, loan.principalRemainingHuf)
+    const afterPrepay = appliedPrepayHuf > 0 ? prepayLoan(loan, appliedPrepayHuf) : loan
+    if (afterPrepay.principalRemainingHuf <= 0.01) {
+      if (ownerType === 'personal') personalPrepaymentHuf += appliedPrepayHuf
+      else if (ownerType === 'company') companyLoanPaymentHuf += appliedPrepayHuf
+      else holdingLoanPaymentHuf += appliedPrepayHuf
+      continue // fully paid off via prepayment this month - loan is gone, no regular payment
+    }
+    const result = advanceLoanMonth(afterPrepay)
+    const paymentHuf = result.interestPaidHuf + result.principalPaidHuf
+    if (ownerType === 'personal') {
+      personalMortgagePaymentHuf += paymentHuf
+      personalPrepaymentHuf += appliedPrepayHuf
+    } else if (ownerType === 'company') {
+      companyLoanPaymentHuf += paymentHuf + appliedPrepayHuf
+    } else {
+      holdingLoanPaymentHuf += paymentHuf + appliedPrepayHuf
+    }
+    if (result.loan) loans.push(result.loan)
+  }
+
+  // --- Company (Kft.) ---
   let company = state.company
   let companyProfitHuf: number | undefined
   let companyEvents: string[] | undefined
   let dividendNetHuf: number | undefined
   let dividendSzochoPaidThisYearHuf = state.dividendSzochoPaidThisYearHuf
+  let transferToHoldingHuf = 0
   if (company) {
     const withRates = applyHourlyRateDecisions(company, decisions.company)
-    const companyResult = advanceCompanyMonth(withRates, state.date.month - 1, rng)
-    company = companyResult.company
+    const companyResult = advanceCompanyMonth(withRates, state.date.month - 1, rng, companyPropertyProfitHuf)
+    company = { ...companyResult.company, companyCashHuf: companyResult.company.companyCashHuf - companyLoanPaymentHuf }
     companyProfitHuf = companyResult.tax.netProfitHuf
     companyEvents = companyResult.events.length > 0 ? companyResult.events : undefined
+
+    if (state.holding) {
+      transferToHoldingHuf = Math.max(0, Math.min(decisions.company?.transferToHoldingHuf ?? 0, company.companyCashHuf))
+      company = { ...company, companyCashHuf: company.companyCashHuf - transferToHoldingHuf }
+    }
 
     const requestedWithdrawalHuf = Math.max(0, decisions.company?.dividendWithdrawalHuf ?? 0)
     const withdrawalHuf = Math.min(requestedWithdrawalHuf, company.companyCashHuf)
@@ -63,49 +135,59 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     }
   }
 
-  const realEstateMarket = advanceMarket(state.realEstateMarket, rng)
-
-  let totalRentalIncomeHuf = 0
-  let totalSzjaOnRentHuf = 0
-  let totalCondoFeeHuf = 0
-  let totalRepairCostHuf = 0
-  const propertyEvents: string[] = []
-  const properties = state.properties.map((property) => {
-    const rentOverride = decisions.rentAskingByPropertyId?.[property.id]
-    const withRent =
-      typeof rentOverride === 'number' ? { ...property, monthlyRentAskingHuf: rentOverride } : property
-    const result = advancePropertyMonth(withRent, realEstateMarket, rng)
-    totalRentalIncomeHuf += result.rentalIncomeHuf
-    totalSzjaOnRentHuf += result.szjaOnRentHuf
-    totalCondoFeeHuf += result.condoFeeAndInsuranceHuf
-    totalRepairCostHuf += result.repairCostHuf
-    if (result.event) propertyEvents.push(result.event)
-    return result.property
-  })
-
-  let totalMortgagePaymentHuf = 0
-  let totalPrepaymentHuf = 0
-  const loans: Loan[] = []
-  for (const loan of state.loans) {
-    const requestedPrepayHuf = Math.max(0, decisions.prepaymentByLoanId?.[loan.id] ?? 0)
-    const appliedPrepayHuf = Math.min(requestedPrepayHuf, loan.principalRemainingHuf)
-    totalPrepaymentHuf += appliedPrepayHuf
-    const afterPrepay = appliedPrepayHuf > 0 ? prepayLoan(loan, appliedPrepayHuf) : loan
-    if (afterPrepay.principalRemainingHuf <= 0.01) {
-      continue // fully paid off via prepayment this month - loan is gone, no regular payment
+  // --- Holding ---
+  let holding = state.holding
+  let holdingProfitHuf: number | undefined
+  let holdingDividendNetHuf: number | undefined
+  if (holding) {
+    const tax = calculateCorporateTax(holdingPropertyProfitHuf, holding.taxRegime)
+    holdingProfitHuf = tax.netProfitHuf
+    holding = {
+      ...holding,
+      cashHuf: holding.cashHuf + tax.netProfitHuf - holdingLoanPaymentHuf + transferToHoldingHuf,
     }
-    const result = advanceLoanMonth(afterPrepay)
-    totalMortgagePaymentHuf += result.interestPaidHuf + result.principalPaidHuf
-    if (result.loan) loans.push(result.loan)
+
+    const requestedWithdrawalHuf = Math.max(0, decisions.holding?.dividendWithdrawalHuf ?? 0)
+    const withdrawalHuf = Math.min(requestedWithdrawalHuf, holding.cashHuf)
+    if (withdrawalHuf > 0) {
+      const dividend = calculateDividendTax(withdrawalHuf, dividendSzochoPaidThisYearHuf)
+      holding = { ...holding, cashHuf: holding.cashHuf - withdrawalHuf }
+      holdingDividendNetHuf = dividend.netHuf
+      dividendSzochoPaidThisYearHuf = dividend.szochoPaidThisYearAfterHuf
+    }
   }
 
-  const rentalIncomeNetOfTaxHuf = totalRentalIncomeHuf - totalSzjaOnRentHuf
-  const propertyCostsAndDebtServiceHuf = totalCondoFeeHuf + totalRepairCostHuf + totalMortgagePaymentHuf + totalPrepaymentHuf
+  // --- Investments (ETF/TBSZ) ---
+  const etfContributionHuf = Math.max(0, decisions.etfContributionHuf ?? 0)
+  const tbszContributionHuf = state.finances.tbszOpenedDate ? Math.max(0, decisions.tbszContributionHuf ?? 0) : 0
+  const investmentResult = advanceInvestments(
+    {
+      etfBalanceHuf: state.finances.etfBalanceHuf,
+      etfCostBasisHuf: state.finances.etfCostBasisHuf,
+      tbszBalanceHuf: state.finances.tbszBalanceHuf,
+      tbszCostBasisHuf: state.finances.tbszCostBasisHuf,
+      tbszOpenedDate: state.finances.tbszOpenedDate,
+    },
+    state.stockIndexValue,
+    etfContributionHuf,
+    tbszContributionHuf,
+    rng,
+  )
+
+  const rentalIncomeNetOfTaxHuf = personalRentalIncomeHuf - personalSzjaOnRentHuf
+  const propertyCostsAndDebtServiceHuf =
+    personalCondoFeeHuf + personalRepairCostHuf + personalMortgagePaymentHuf + personalPrepaymentHuf
 
   const incomeHuf =
-    career.netMonthlyIncomeHuf + tradeResult.tradeIncomeHuf + (dividendNetHuf ?? 0) + rentalIncomeNetOfTaxHuf
+    career.netMonthlyIncomeHuf +
+    tradeResult.tradeIncomeHuf +
+    (dividendNetHuf ?? 0) +
+    (holdingDividendNetHuf ?? 0) +
+    rentalIncomeNetOfTaxHuf
   const livingCostHuf = state.livingCostHuf
-  const salarySurplusHuf = incomeHuf - livingCostHuf - propertyCostsAndDebtServiceHuf
+  const investmentContributionsHuf = etfContributionHuf + tbszContributionHuf
+  const salarySurplusHuf =
+    incomeHuf - livingCostHuf - propertyCostsAndDebtServiceHuf - investmentContributionsHuf
 
   let cash = state.finances.cash
   let governmentBonds = governmentBondsAfterInterest
@@ -128,7 +210,15 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     dividendSzochoPaidThisYearHuf = 0
   }
 
-  const finances = { ...state.finances, cash, governmentBonds }
+  const finances = {
+    ...state.finances,
+    cash,
+    governmentBonds,
+    etfBalanceHuf: investmentResult.accounts.etfBalanceHuf,
+    etfCostBasisHuf: investmentResult.accounts.etfCostBasisHuf,
+    tbszBalanceHuf: investmentResult.accounts.tbszBalanceHuf,
+    tbszCostBasisHuf: investmentResult.accounts.tbszCostBasisHuf,
+  }
   const report: MonthlyReport = {
     date,
     age,
@@ -136,15 +226,19 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     bondInterestHuf,
     livingCostHuf,
     netCashFlowHuf: salarySurplusHuf,
-    netWorthHuf: netWorth({ ...state, finances, company, properties, loans, realEstateMarket }),
+    netWorthHuf: netWorth({ ...state, finances, company, holding, properties, loans, realEstateMarket }),
     tradeIncomeHuf: tradeResult.tradeIncomeHuf || undefined,
     tradeEvent: tradeResult.tradeEvent,
     companyProfitHuf,
     dividendNetHuf,
     companyEvents,
-    rentalIncomeHuf: totalRentalIncomeHuf || undefined,
-    mortgagePaymentHuf: totalMortgagePaymentHuf || undefined,
+    rentalIncomeHuf: personalRentalIncomeHuf || undefined,
+    mortgagePaymentHuf: personalMortgagePaymentHuf || undefined,
     propertyEvents: propertyEvents.length > 0 ? propertyEvents : undefined,
+    stockMarketReturn: investmentResult.monthlyReturn,
+    stockMarketCrash: investmentResult.wasCrash || undefined,
+    holdingProfitHuf,
+    holdingDividendNetHuf,
   }
 
   return {
@@ -155,10 +249,12 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     career,
     trade: tradeResult.trade,
     company,
+    holding,
     dividendSzochoPaidThisYearHuf,
     properties,
     loans,
     realEstateMarket,
+    stockIndexValue: investmentResult.stockIndexValue,
     finances,
     livingCostHuf: nextLivingCostHuf,
     gameOver: age > MAX_AGE,
