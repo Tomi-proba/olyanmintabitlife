@@ -1,0 +1,110 @@
+import {
+  GOVERNMENT_BOND_ANNUAL_RATE,
+  SIMULATION_START_AGE,
+  SIMULATION_START_YEAR,
+  STARTING_RENT_HUF,
+} from '../config/economy'
+import { createRng } from './rng'
+
+export type GameDate = {
+  year: number
+  month: number // 1-12
+}
+
+export type PlayerStats = {
+  energy: number // 0-100, burnout risk below ~20
+  relationship: number // 0-100, friends/family closeness
+}
+
+export type Finances = {
+  cash: number
+  governmentBonds: number
+  etf: number
+  tbsz: number
+}
+
+// Phase 1 only has the "gyakornok" career stage; later phases extend this
+// with a discriminated union (career/trade/company/saas tracks).
+export type CareerState = {
+  label: string
+  netMonthlyIncomeHuf: number
+  weeklyHours: number
+}
+
+export type MonthlyReport = {
+  date: GameDate
+  age: number
+  incomeHuf: number
+  bondInterestHuf: number
+  livingCostHuf: number
+  netCashFlowHuf: number
+  netWorthHuf: number
+}
+
+export type GameState = {
+  seed: number
+  rngState: number
+  date: GameDate
+  age: number
+  player: PlayerStats
+  finances: Finances
+  career: CareerState
+  livingCostHuf: number
+  history: MonthlyReport[]
+  gameOver: boolean
+}
+
+export type Decisions = {
+  // Fraction (0..1) of each month's positive leftover cash moved into
+  // government bonds instead of staying as cash.
+  bondAllocationRatio: number
+}
+
+export type NewGameInputs = {
+  netMonthlyIncomeHuf: number
+  weeklyHours: number
+  startingSavingsHuf: number
+  seed?: number
+}
+
+export function initialState(inputs: NewGameInputs): GameState {
+  const seed = inputs.seed ?? Date.now() >>> 0
+  return {
+    seed,
+    rngState: createRng(seed).getState(),
+    date: { year: SIMULATION_START_YEAR, month: 1 },
+    age: SIMULATION_START_AGE,
+    player: { energy: 80, relationship: 70 },
+    finances: {
+      cash: inputs.startingSavingsHuf,
+      governmentBonds: 0,
+      etf: 0,
+      tbsz: 0,
+    },
+    career: {
+      label: 'Gyakornok',
+      netMonthlyIncomeHuf: inputs.netMonthlyIncomeHuf,
+      weeklyHours: inputs.weeklyHours,
+    },
+    livingCostHuf: STARTING_RENT_HUF,
+    history: [],
+    gameOver: false,
+  }
+}
+
+export function netWorth(state: GameState): number {
+  return (
+    state.finances.cash +
+    state.finances.governmentBonds +
+    state.finances.etf +
+    state.finances.tbsz
+  )
+}
+
+export const defaultDecisions: Decisions = {
+  bondAllocationRatio: 0.5,
+}
+
+// Re-exported for modules/tests that only need the bond rate alongside
+// state helpers.
+export const GOVERNMENT_BOND_RATE = GOVERNMENT_BOND_ANNUAL_RATE

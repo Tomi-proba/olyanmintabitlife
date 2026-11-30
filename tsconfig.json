@@ -4,5 +4,5 @@
     "strict": true,
     "types": ["jest"]
   },
-  "exclude": ["node_modules", "frame-editor"]
+  "exclude": ["node_modules", "frame-editor", "eletpalya-szimulator"]
 }

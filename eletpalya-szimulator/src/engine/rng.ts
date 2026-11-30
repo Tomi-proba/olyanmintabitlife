@@ -1,0 +1,32 @@
+// Deterministic PRNG (mulberry32). Same seed -> same sequence, so a save file
+// fully reproduces future randomness: the engine stores only the 32-bit
+// integer state, not any derived values.
+export type Rng = {
+  next: () => number // float in [0, 1)
+  getState: () => number
+}
+
+export function createRng(seed: number): Rng {
+  let a = seed >>> 0
+  return {
+    next() {
+      a = (a + 0x6d2b79f5) | 0
+      let t = Math.imul(a ^ (a >>> 15), 1 | a)
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    },
+    getState() {
+      return a >>> 0
+    },
+  }
+}
+
+// Convenience helpers built on top of an Rng, used by later phases (events,
+// market returns) as well as tests.
+export function rngRange(rng: Rng, min: number, max: number): number {
+  return min + rng.next() * (max - min)
+}
+
+export function rngChance(rng: Rng, probability: number): boolean {
+  return rng.next() < probability
+}
