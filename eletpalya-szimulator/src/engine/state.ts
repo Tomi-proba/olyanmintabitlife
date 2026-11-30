@@ -5,6 +5,7 @@ import {
   STARTING_RENT_HUF,
 } from '../config/economy'
 import { createRng } from './rng'
+import type { TradeState } from './trade'
 
 export type GameDate = {
   year: number
@@ -39,6 +40,8 @@ export type MonthlyReport = {
   livingCostHuf: number
   netCashFlowHuf: number
   netWorthHuf: number
+  tradeIncomeHuf?: number
+  tradeEvent?: string // short human-readable note, e.g. a promotion or a mistake
 }
 
 export type GameState = {
@@ -50,6 +53,7 @@ export type GameState = {
   finances: Finances
   career: CareerState
   livingCostHuf: number
+  trade?: TradeState
   history: MonthlyReport[]
   gameOver: boolean
 }
@@ -58,6 +62,12 @@ export type Decisions = {
   // Fraction (0..1) of each month's positive leftover cash moved into
   // government bonds instead of staying as cash.
   bondAllocationRatio: number
+  // Only read while state.trade is a sole trader (stage: 'vallalkozo');
+  // ignored otherwise.
+  trade?: {
+    hourlyRateHuf: number
+    allocatedHoursPerMonth: number
+  }
 }
 
 export type NewGameInputs = {

@@ -36,18 +36,32 @@ src/
     nextMonth.ts     A fő redukció: nextMonth(state, decisions, rng) => newState
     __tests__/      Motor-tesztek (adó, törlesztő stb. a következő
                      fázisokban bővül)
+    trade.ts              Szerelő pálya: képzés -> segéd -> alkalmazott ->
+                            egyéni vállalkozó, árazás/kereslet/hírnév,
+                            XP-szintezés
+    tax.ts                 Adószámítások (átalányadó eddig; TAO/dividend a
+                            következő fázisokban)
+    actions.ts             Diszkrét, egyszeri döntések (képzés indítása,
+                            vállalkozóvá válás, ...) - külön a havi
+                            nextMonth-tól
   config/
     economy.ts      MINDEN gazdasági/adó paraméter itt, forrással vagy
                      "ASSUMPTION" jelöléssel ott, ahol a pontos 2026-os
                      értéket becsülni kellett — ezek egy helyen frissíthetők.
+    trades.ts        Szakmánkénti paraméterek (képzési idő, bérsávok,
+                     piaci óradíj, szezonalitás), ugyanazzal a forrás/
+                     ASSUMPTION konvencióval.
   state/
     persistence.ts  localStorage mentési helyek + JSON export/import
-  ui/             React komponensek (StartScreen, Dashboard, grafikonok)
+  ui/             React komponensek (StartScreen, Dashboard, TradePanel,
+                   grafikonok)
 ```
 
 `nextMonth` szándékosan tiszta függvény: a motor semmit nem tud a UI-ról,
 ezért minden pénzügyi szabály külön tesztelhető anélkül, hogy böngészőt
-kellene futtatni.
+kellene futtatni. A diszkrét, egyszeri döntések (pl. képzés indítása) nem
+a `nextMonth`-on mennek keresztül, hanem saját tiszta függvények
+(`engine/actions.ts`), amiket a UI közvetlenül hív.
 
 ## Fázisok állapota
 
@@ -56,19 +70,32 @@ kellene futtatni.
   évente inflációval indexálva), megtakarítás, állampapír (6% éves
   kamat), havi/éves léptetés, nettó vagyon grafikon, 3 mentési hely +
   JSON export/import.
-- **Phase 2–7** — tervezve, lásd a feladatleírást: szerelő szakma + saját
-  vállalkozás és adózás; Kft./alkalmazottak/részlegek; lakáspiac és
-  lakáshitel; tőzsde/céges hitel/holding; diplomás karrier és SaaS
-  mellékvállalkozás; véletlen események, magánélet, életösszefoglaló és
-  sanity-check tesztek.
+- **Phase 2 (kész)** — szerelő szakma (villany/víz-gáz-fűtés/klíma):
+  felnőttképzés (teljes idő vagy esti/hétvégi, villany és víz-gáz-fűtés
+  ingyenes), segéd -> alkalmazott szerelő előléptetés XP alapján, majd
+  átalányadós egyéni vállalkozóvá válás (mellékállásban vagy főállásban,
+  min. 6 hónap alkalmazotti tapasztalat után). A vállalkozói modell:
+  saját óradíj a piaci irányárhoz képest mozgatja a keresletet, a
+  hírnév és a szakmai szint korlátozza a vállalható munkát, a kezdő
+  többet hibázik (ingyenes javítás + hírnévvesztés). Átalányadó
+  (45% költséghányad, SZJA 15%, TB 18,5%, főállásnál minimálbér-padló a
+  járulékalapra) `engine/tax.ts`-ben, külön tesztelve.
+- **Phase 3–7** — tervezve, lásd a feladatleírást: Kft./alkalmazottak/
+  részlegek; lakáspiac és lakáshitel; tőzsde/céges hitel/holding;
+  diplomás karrier és SaaS mellékvállalkozás; véletlen események,
+  magánélet, életösszefoglaló és sanity-check tesztek.
 
-## Ismert egyszerűsítések (Phase 1-ben)
+## Ismert egyszerűsítések
 
-- Nincs még adólevonás a fizetésből — a start képernyő direktben a *nettó*
-  fizetést kéri, a bruttó→nettó számítás a diplomás/szerelő karrierággal
-  együtt kerül be (Phase 2/6).
+- Nincs még adólevonás a *fő állás* fizetéséből — a start képernyő
+  direktben a nettó fizetést kéri; a diplomás karrierág bruttó→nettó
+  számítása Phase 6-ban készül el. A szerelő-pálya bérei (segéd/
+  alkalmazott) viszont már konfigban rögzített nettó összegek.
 - Negatív havi egyenleg esetén a készpénz egyenesen negatívba mehet
   (figyelmeztető jelzés), bankhitel/hitelkeret még nincs.
 - Nyugdíj és 65 éves kor utáni jövedelem-átalakulás még nincs modellezve;
-  a szimuláció 80 éves korig fut, de a pályaváltás logikája a karrier-
-  moduloknál (Phase 2/6) és a nyugdíjszámítás a záró fázisban készül el.
+  a szimuláció 80 éves korig fut, a nyugdíjszámítás a záró fázisban
+  készül el.
+- A vállalkozói kereslet/árazás/hírnév-modell egyszerűsített (nincs
+  explicit ügyfélszerzési csatorna — ajánlás/hirdetés/weboldal —, ez a
+  hírnév-mutatóba van sűrítve); Kft./alkalmazottak/részlegek Phase 3-ban.

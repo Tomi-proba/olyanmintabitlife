@@ -1,11 +1,12 @@
 import { ANNUAL_INFLATION_RATE, GOVERNMENT_BOND_ANNUAL_RATE, MAX_AGE } from '../config/economy'
 import type { Rng } from './rng'
 import { type Decisions, type GameState, type MonthlyReport, netWorth } from './state'
+import { advanceTradeForMonth } from './trade'
 
 // Advances the simulation by exactly one month. Pure: the same (state,
 // decisions, rng-at-the-same-internal-state) always produces the same
 // result, so saves are fully reproducible. Later phases hang their own
-// sub-updates (career, trade, real estate, ...) off this same function
+// sub-updates (real estate, investments, ...) off this same function
 // without changing its signature.
 export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): GameState {
   if (state.gameOver) {
@@ -15,7 +16,15 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
   const bondInterestHuf = state.finances.governmentBonds * (GOVERNMENT_BOND_ANNUAL_RATE / 12)
   const governmentBondsAfterInterest = state.finances.governmentBonds + bondInterestHuf
 
-  const incomeHuf = state.career.netMonthlyIncomeHuf
+  const tradeResult = advanceTradeForMonth(
+    state.trade,
+    state.career,
+    decisions.trade,
+    state.date.month - 1,
+    rng,
+  )
+  const career = tradeResult.career
+  const incomeHuf = career.netMonthlyIncomeHuf + tradeResult.tradeIncomeHuf
   const livingCostHuf = state.livingCostHuf
   const salarySurplusHuf = incomeHuf - livingCostHuf
 
@@ -46,6 +55,8 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     livingCostHuf,
     netCashFlowHuf: salarySurplusHuf,
     netWorthHuf: netWorth({ ...state, finances }),
+    tradeIncomeHuf: tradeResult.tradeIncomeHuf || undefined,
+    tradeEvent: tradeResult.tradeEvent,
   }
 
   return {
@@ -53,6 +64,8 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     rngState: rng.getState(),
     date,
     age,
+    career,
+    trade: tradeResult.trade,
     finances,
     livingCostHuf: nextLivingCostHuf,
     gameOver: age > MAX_AGE,

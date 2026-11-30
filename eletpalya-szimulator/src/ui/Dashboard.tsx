@@ -4,6 +4,7 @@ import { createRng } from '../engine/rng'
 import { type Decisions, type GameState, netWorth } from '../engine/state'
 import { NetWorthChart } from './NetWorthChart'
 import { SaveLoadPanel } from './SaveLoadPanel'
+import { TradePanel } from './TradePanel'
 import { formatDate, formatHuf } from './formatters'
 
 type Props = {
@@ -13,9 +14,22 @@ type Props = {
 
 export function Dashboard({ state, onStateChange }: Props) {
   const [bondAllocationRatio, setBondAllocationRatio] = useState(0.5)
+  const [tradeDecisionsOverride, setTradeDecisionsOverride] = useState<{
+    hourlyRateHuf: number
+    allocatedHoursPerMonth: number
+  } | null>(null)
+
+  const resolvedTradeDecisions =
+    tradeDecisionsOverride ??
+    (state.trade?.stage === 'vallalkozo'
+      ? { hourlyRateHuf: state.trade.hourlyRateHuf, allocatedHoursPerMonth: state.trade.allocatedHoursPerMonth }
+      : { hourlyRateHuf: 0, allocatedHoursPerMonth: 0 })
 
   function decisions(): Decisions {
-    return { bondAllocationRatio }
+    return {
+      bondAllocationRatio,
+      trade: state.trade?.stage === 'vallalkozo' ? resolvedTradeDecisions : undefined,
+    }
   }
 
   function advanceMonths(count: number) {
@@ -28,7 +42,8 @@ export function Dashboard({ state, onStateChange }: Props) {
   }
 
   const lastReport = state.history[state.history.length - 1]
-  const monthlySurplus = state.career.netMonthlyIncomeHuf - state.livingCostHuf
+  const totalIncomeHuf = lastReport?.incomeHuf ?? state.career.netMonthlyIncomeHuf
+  const monthlySurplus = totalIncomeHuf - state.livingCostHuf
 
   return (
     <div className="dashboard">
@@ -48,8 +63,10 @@ export function Dashboard({ state, onStateChange }: Props) {
 
       <section className="stat-grid">
         <div className="stat-card">
-          <span className="stat-label">Havi nettó jövedelem</span>
-          <span className="stat-value">{formatHuf(state.career.netMonthlyIncomeHuf)}</span>
+          <span className="stat-label">
+            Havi nettó jövedelem{state.trade?.stage === 'vallalkozo' ? ' (utolsó hónap)' : ''}
+          </span>
+          <span className="stat-value">{formatHuf(totalIncomeHuf)}</span>
         </div>
         <div className="stat-card">
           <span className="stat-label">Havi megélhetés</span>
@@ -106,9 +123,17 @@ export function Dashboard({ state, onStateChange }: Props) {
             <li>Állampapír kamat: {formatHuf(lastReport.bondInterestHuf)}</li>
             <li>Megélhetés: {formatHuf(lastReport.livingCostHuf)}</li>
             <li>Havi egyenleg: {formatHuf(lastReport.netCashFlowHuf)}</li>
+            {lastReport.tradeEvent && <li>Esemény: {lastReport.tradeEvent}</li>}
           </ul>
         </section>
       )}
+
+      <TradePanel
+        state={state}
+        onStateChange={onStateChange}
+        tradeDecisions={resolvedTradeDecisions}
+        onTradeDecisionsChange={setTradeDecisionsOverride}
+      />
 
       <SaveLoadPanel state={state} onLoad={onStateChange} />
     </div>

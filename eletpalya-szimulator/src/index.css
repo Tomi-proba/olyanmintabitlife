@@ -52,7 +52,8 @@ body {
 .start-form button,
 .time-controls button,
 .save-slot button,
-.import-export button {
+.import-export button,
+.trade-panel button {
   cursor: pointer;
   border: none;
   border-radius: 8px;
@@ -66,7 +67,8 @@ body {
 .start-form button:hover,
 .time-controls button:hover:not(:disabled),
 .save-slot button:hover:not(:disabled),
-.import-export button:hover {
+.import-export button:hover,
+.trade-panel button:not(.danger):hover {
   background: #1d4ed8;
 }
 
@@ -195,4 +197,88 @@ button:disabled {
   .save-slot {
     flex-wrap: wrap;
   }
+}
+
+.trade-panel {
+  background: white;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.trade-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.trade-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+
+.trade-option.selected {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.trade-option-meta {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.format-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  max-width: 320px;
+}
+
+.format-picker select {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #d1d5db;
+  font-size: 15px;
+}
+
+.trade-panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  max-width: 260px;
+}
+
+.trade-panel input[type='number'] {
+  padding: 8px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+.trade-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.trade-panel button.danger {
+  background: #dc2626;
+  align-self: flex-start;
+}
+
+.trade-panel button.danger:hover {
+  background: #b91c1c;
 }
