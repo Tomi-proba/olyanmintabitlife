@@ -4,7 +4,10 @@ import {
   SIMULATION_START_YEAR,
   STARTING_RENT_HUF,
 } from '../config/economy'
+import type { DistrictId } from '../config/realEstate'
 import type { CompanyState } from './company'
+import type { Loan } from './mortgage'
+import { currentPropertyValue, initialMarketState, type MarketState, type Property } from './property'
 import { createRng } from './rng'
 import type { TradeState } from './trade'
 
@@ -46,6 +49,9 @@ export type MonthlyReport = {
   companyProfitHuf?: number
   dividendNetHuf?: number
   companyEvents?: string[]
+  rentalIncomeHuf?: number
+  mortgagePaymentHuf?: number
+  propertyEvents?: string[]
 }
 
 export type GameState = {
@@ -60,6 +66,10 @@ export type GameState = {
   trade?: TradeState
   company?: CompanyState
   dividendSzochoPaidThisYearHuf: number
+  properties: Property[]
+  loans: Loan[]
+  realEstateMarket: Record<DistrictId, MarketState>
+  hasUsedOtthonStart: boolean
   history: MonthlyReport[]
   gameOver: boolean
 }
@@ -79,6 +89,10 @@ export type Decisions = {
     hourlyRateHufByDepartment: Partial<Record<string, number>>
     dividendWithdrawalHuf: number
   }
+  // Keyed by property id; only properties that are rented out read this.
+  rentAskingByPropertyId?: Partial<Record<string, number>>
+  // Keyed by loan id; extra one-off principal repayment this month.
+  prepaymentByLoanId?: Partial<Record<string, number>>
 }
 
 export type NewGameInputs = {
@@ -109,18 +123,29 @@ export function initialState(inputs: NewGameInputs): GameState {
     },
     livingCostHuf: STARTING_RENT_HUF,
     dividendSzochoPaidThisYearHuf: 0,
+    properties: [],
+    loans: [],
+    realEstateMarket: initialMarketState(),
+    hasUsedOtthonStart: false,
     history: [],
     gameOver: false,
   }
 }
 
 export function netWorth(state: GameState): number {
+  const propertyValueHuf = state.properties.reduce(
+    (sum, p) => sum + currentPropertyValue(p, state.realEstateMarket),
+    0,
+  )
+  const loanBalanceHuf = state.loans.reduce((sum, l) => sum + l.principalRemainingHuf, 0)
   return (
     state.finances.cash +
     state.finances.governmentBonds +
     state.finances.etf +
     state.finances.tbsz +
-    (state.company?.companyCashHuf ?? 0)
+    (state.company?.companyCashHuf ?? 0) +
+    propertyValueHuf -
+    loanBalanceHuf
   )
 }
 

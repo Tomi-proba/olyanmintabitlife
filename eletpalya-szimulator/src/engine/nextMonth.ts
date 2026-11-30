@@ -1,5 +1,7 @@
 import { ANNUAL_INFLATION_RATE, GOVERNMENT_BOND_ANNUAL_RATE, MAX_AGE } from '../config/economy'
 import { advanceCompanyMonth, type CompanyState } from './company'
+import { advanceLoanMonth, prepayLoan, type Loan } from './mortgage'
+import { advanceMarket, advancePropertyMonth } from './property'
 import type { Rng } from './rng'
 import { type Decisions, type GameState, type MonthlyReport, netWorth } from './state'
 import { calculateDividendTax } from './tax'
@@ -61,9 +63,49 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     }
   }
 
-  const incomeHuf = career.netMonthlyIncomeHuf + tradeResult.tradeIncomeHuf + (dividendNetHuf ?? 0)
+  const realEstateMarket = advanceMarket(state.realEstateMarket, rng)
+
+  let totalRentalIncomeHuf = 0
+  let totalSzjaOnRentHuf = 0
+  let totalCondoFeeHuf = 0
+  let totalRepairCostHuf = 0
+  const propertyEvents: string[] = []
+  const properties = state.properties.map((property) => {
+    const rentOverride = decisions.rentAskingByPropertyId?.[property.id]
+    const withRent =
+      typeof rentOverride === 'number' ? { ...property, monthlyRentAskingHuf: rentOverride } : property
+    const result = advancePropertyMonth(withRent, realEstateMarket, rng)
+    totalRentalIncomeHuf += result.rentalIncomeHuf
+    totalSzjaOnRentHuf += result.szjaOnRentHuf
+    totalCondoFeeHuf += result.condoFeeAndInsuranceHuf
+    totalRepairCostHuf += result.repairCostHuf
+    if (result.event) propertyEvents.push(result.event)
+    return result.property
+  })
+
+  let totalMortgagePaymentHuf = 0
+  let totalPrepaymentHuf = 0
+  const loans: Loan[] = []
+  for (const loan of state.loans) {
+    const requestedPrepayHuf = Math.max(0, decisions.prepaymentByLoanId?.[loan.id] ?? 0)
+    const appliedPrepayHuf = Math.min(requestedPrepayHuf, loan.principalRemainingHuf)
+    totalPrepaymentHuf += appliedPrepayHuf
+    const afterPrepay = appliedPrepayHuf > 0 ? prepayLoan(loan, appliedPrepayHuf) : loan
+    if (afterPrepay.principalRemainingHuf <= 0.01) {
+      continue // fully paid off via prepayment this month - loan is gone, no regular payment
+    }
+    const result = advanceLoanMonth(afterPrepay)
+    totalMortgagePaymentHuf += result.interestPaidHuf + result.principalPaidHuf
+    if (result.loan) loans.push(result.loan)
+  }
+
+  const rentalIncomeNetOfTaxHuf = totalRentalIncomeHuf - totalSzjaOnRentHuf
+  const propertyCostsAndDebtServiceHuf = totalCondoFeeHuf + totalRepairCostHuf + totalMortgagePaymentHuf + totalPrepaymentHuf
+
+  const incomeHuf =
+    career.netMonthlyIncomeHuf + tradeResult.tradeIncomeHuf + (dividendNetHuf ?? 0) + rentalIncomeNetOfTaxHuf
   const livingCostHuf = state.livingCostHuf
-  const salarySurplusHuf = incomeHuf - livingCostHuf
+  const salarySurplusHuf = incomeHuf - livingCostHuf - propertyCostsAndDebtServiceHuf
 
   let cash = state.finances.cash
   let governmentBonds = governmentBondsAfterInterest
@@ -94,12 +136,15 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     bondInterestHuf,
     livingCostHuf,
     netCashFlowHuf: salarySurplusHuf,
-    netWorthHuf: netWorth({ ...state, finances, company }),
+    netWorthHuf: netWorth({ ...state, finances, company, properties, loans, realEstateMarket }),
     tradeIncomeHuf: tradeResult.tradeIncomeHuf || undefined,
     tradeEvent: tradeResult.tradeEvent,
     companyProfitHuf,
     dividendNetHuf,
     companyEvents,
+    rentalIncomeHuf: totalRentalIncomeHuf || undefined,
+    mortgagePaymentHuf: totalMortgagePaymentHuf || undefined,
+    propertyEvents: propertyEvents.length > 0 ? propertyEvents : undefined,
   }
 
   return {
@@ -111,6 +156,9 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     trade: tradeResult.trade,
     company,
     dividendSzochoPaidThisYearHuf,
+    properties,
+    loans,
+    realEstateMarket,
     finances,
     livingCostHuf: nextLivingCostHuf,
     gameOver: age > MAX_AGE,

@@ -3,6 +3,13 @@
 // continuous monthly tick in nextMonth.ts. Each action is a pure function
 // (state) -> newState, same purity contract as nextMonth.
 import { MIN_FOUNDING_CAPITAL_HUF, PROCESS_INVESTMENT_COST_HUF } from '../config/company'
+import { MORTGAGE_ANNUAL_RATE, OTTHON_START_ANNUAL_RATE } from '../config/economy'
+import {
+  MORTGAGE_TERM_YEARS,
+  OTTHON_START_MAX_PROPERTY_VALUE_HUF,
+  OWN_HOME_UTILITIES_MONTHLY_HUF,
+  type DistrictId,
+} from '../config/realEstate'
 import { TRADES, type TradeType } from '../config/trades'
 import {
   emptyDepartment,
@@ -11,9 +18,28 @@ import {
   investInProcesses,
   startRecruiting,
 } from './company'
+import {
+  checkMortgageEligibility,
+  createMortgage,
+  maxPrincipalForPayment,
+  prepayLoan,
+} from './mortgage'
+import {
+  calculatePurchaseCosts,
+  calculateSaleResult,
+  currentPropertyValue,
+  type Property,
+} from './property'
 import type { CorporateTaxRegime } from './tax'
 import { canBecomeSoleTrader, startSoleTrader, startTradeTraining, type TrainingFormat } from './trade'
 import type { GameState } from './state'
+
+let nextPropertyId = 1
+let nextLoanId = 1
+export function resetRealEstateIdCountersForTests(): void {
+  nextPropertyId = 1
+  nextLoanId = 1
+}
 
 export function startTradeTrainingAction(
   state: GameState,
@@ -97,5 +123,110 @@ export function investInProcessesAction(state: GameState, trade: TradeType): Gam
       ...state.company,
       departments: { ...state.company.departments, [trade]: investInProcesses(existing) },
     },
+  }
+}
+
+export type PropertyFinancing = { useMortgage: boolean; useOtthonStart: boolean }
+
+export function buyPropertyAction(
+  state: GameState,
+  district: DistrictId,
+  sizeSqm: number,
+  isRental: boolean,
+  financing: PropertyFinancing,
+): GameState {
+  const market = state.realEstateMarket[district]
+  const priceHuf = sizeSqm * market.pricePerSqmHuf
+  const costs = calculatePurchaseCosts(priceHuf, sizeSqm, isRental)
+
+  const wantsOtthonStart =
+    financing.useOtthonStart &&
+    !state.hasUsedOtthonStart &&
+    !isRental &&
+    priceHuf <= OTTHON_START_MAX_PROPERTY_VALUE_HUF
+
+  let loanAmountHuf = 0
+  if (financing.useMortgage) {
+    const netMonthlyIncomeHuf =
+      state.history[state.history.length - 1]?.incomeHuf ?? state.career.netMonthlyIncomeHuf
+    const existingMonthlyDebtServiceHuf = state.loans.reduce((sum, l) => sum + l.monthlyPaymentHuf, 0)
+    const eligibility = checkMortgageEligibility(priceHuf, netMonthlyIncomeHuf, existingMonthlyDebtServiceHuf)
+    const annualRate = wantsOtthonStart ? OTTHON_START_ANNUAL_RATE : MORTGAGE_ANNUAL_RATE
+    const termMonths = MORTGAGE_TERM_YEARS * 12
+    const maxLoanByJtmHuf = maxPrincipalForPayment(
+      eligibility.maxAdditionalMonthlyPaymentHuf,
+      annualRate,
+      termMonths,
+    )
+    loanAmountHuf = Math.max(0, Math.min(eligibility.maxLoanByHfmHuf, maxLoanByJtmHuf, priceHuf))
+  }
+
+  const downPaymentHuf = priceHuf - loanAmountHuf
+  const totalCashNeededHuf = downPaymentHuf + costs.transferTaxHuf + costs.legalFeeHuf + costs.furnishingHuf
+  if (totalCashNeededHuf > state.finances.cash) {
+    return state
+  }
+
+  const propertyId = `prop-${nextPropertyId++}`
+  const property: Property = {
+    id: propertyId,
+    district,
+    sizeSqm,
+    purchasePriceHuf: priceHuf,
+    purchaseDate: state.date,
+    isRental,
+    monthlyRentAskingHuf: sizeSqm * market.rentPerSqmMonthlyHuf,
+    isOccupied: false,
+    vacantMonthsStreak: 0,
+    conditionScore: 100,
+  }
+
+  const loans = [...state.loans]
+  const financedWithOtthonStart = wantsOtthonStart && loanAmountHuf > 1_000
+  if (loanAmountHuf > 1_000) {
+    const loan = createMortgage(`loan-${nextLoanId++}`, propertyId, loanAmountHuf, financedWithOtthonStart)
+    loans.push(loan)
+    property.loanId = loan.id
+  }
+
+  return {
+    ...state,
+    finances: { ...state.finances, cash: state.finances.cash - totalCashNeededHuf },
+    properties: [...state.properties, property],
+    loans,
+    hasUsedOtthonStart: state.hasUsedOtthonStart || financedWithOtthonStart,
+    livingCostHuf: isRental ? state.livingCostHuf : OWN_HOME_UTILITIES_MONTHLY_HUF,
+  }
+}
+
+export function sellPropertyAction(state: GameState, propertyId: string): GameState {
+  const property = state.properties.find((p) => p.id === propertyId)
+  if (!property) return state
+
+  const currentValueHuf = currentPropertyValue(property, state.realEstateMarket)
+  const sale = calculateSaleResult(property, currentValueHuf, property.purchaseDate, state.date)
+  const loan = state.loans.find((l) => l.id === property.loanId)
+  const payoffHuf = loan?.principalRemainingHuf ?? 0
+  const netCashHuf = sale.netProceedsHuf - payoffHuf
+
+  const wasOwnHome = !property.isRental
+  const equivalentRentHuf = property.sizeSqm * state.realEstateMarket[property.district].rentPerSqmMonthlyHuf
+
+  return {
+    ...state,
+    finances: { ...state.finances, cash: state.finances.cash + netCashHuf },
+    properties: state.properties.filter((p) => p.id !== propertyId),
+    loans: state.loans.filter((l) => l.id !== property.loanId),
+    livingCostHuf: wasOwnHome ? equivalentRentHuf : state.livingCostHuf,
+  }
+}
+
+export function prepayMortgageAction(state: GameState, loanId: string, amountHuf: number): GameState {
+  const loan = state.loans.find((l) => l.id === loanId)
+  if (!loan || amountHuf <= 0 || amountHuf > state.finances.cash) return state
+  return {
+    ...state,
+    finances: { ...state.finances, cash: state.finances.cash - amountHuf },
+    loans: state.loans.map((l) => (l.id === loanId ? prepayLoan(l, amountHuf) : l)),
   }
 }

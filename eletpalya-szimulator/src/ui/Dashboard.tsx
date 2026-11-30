@@ -4,6 +4,7 @@ import { createRng } from '../engine/rng'
 import { type Decisions, type GameState, netWorth } from '../engine/state'
 import { CompanyPanel, type CompanyDecisions } from './CompanyPanel'
 import { NetWorthChart } from './NetWorthChart'
+import { PropertiesPanel, type PropertyDecisions } from './PropertiesPanel'
 import { SaveLoadPanel } from './SaveLoadPanel'
 import { TradePanel } from './TradePanel'
 import { formatDate, formatHuf } from './formatters'
@@ -31,6 +32,10 @@ export function Dashboard({ state, onStateChange }: Props) {
     dividendWithdrawalHuf: 0,
   })
 
+  const [propertyDecisions, setPropertyDecisions] = useState<PropertyDecisions>({
+    rentAskingByPropertyId: {},
+  })
+
   function decisions(): Decisions {
     return {
       bondAllocationRatio,
@@ -43,6 +48,7 @@ export function Dashboard({ state, onStateChange }: Props) {
             dividendWithdrawalHuf: companyDecisions.dividendWithdrawalHuf,
           }
         : undefined,
+      rentAskingByPropertyId: propertyDecisions.rentAskingByPropertyId,
     }
   }
 
@@ -138,7 +144,14 @@ export function Dashboard({ state, onStateChange }: Props) {
             <li>Megélhetés: {formatHuf(lastReport.livingCostHuf)}</li>
             <li>Havi egyenleg: {formatHuf(lastReport.netCashFlowHuf)}</li>
             {lastReport.tradeEvent && <li>Esemény: {lastReport.tradeEvent}</li>}
-            {lastReport.companyEvents?.map((event, i) => <li key={i}>Esemény: {event}</li>)}
+            {lastReport.companyEvents?.map((event, i) => <li key={`c${i}`}>Esemény: {event}</li>)}
+            {lastReport.propertyEvents?.map((event, i) => <li key={`p${i}`}>Esemény: {event}</li>)}
+            {lastReport.rentalIncomeHuf !== undefined && (
+              <li>Bruttó bérleti bevétel: {formatHuf(lastReport.rentalIncomeHuf)}</li>
+            )}
+            {lastReport.mortgagePaymentHuf !== undefined && (
+              <li>Hiteltörlesztés: {formatHuf(lastReport.mortgagePaymentHuf)}</li>
+            )}
           </ul>
         </section>
       )}
@@ -158,6 +171,13 @@ export function Dashboard({ state, onStateChange }: Props) {
           onTradeDecisionsChange={setTradeDecisionsOverride}
         />
       )}
+
+      <PropertiesPanel
+        state={state}
+        onStateChange={onStateChange}
+        decisions={propertyDecisions}
+        onDecisionsChange={setPropertyDecisions}
+      />
 
       <SaveLoadPanel state={state} onLoad={onStateChange} />
     </div>

@@ -45,6 +45,12 @@ src/
                               felmondás, bér), "nélkülem is működik"
                               (autonómia) mutató, művezető/folyamat-
                               befektetés
+    property.ts              Lakáspiac (kerületenkénti ár/bér index,
+                               drift+ciklus+zaj), bérbeadás havi
+                               szimulációja, vételi költségek, eladás +
+                               tőkenyereség-adó
+    mortgage.ts               Annuitásos törlesztő-számítás, JTM/HFM
+                               jogosultság, Otthon Start, előtörlesztés
     actions.ts             Diszkrét, egyszeri döntések (képzés indítása,
                             vállalkozóvá válás, Kft. alapítása,
                             alkalmazott/művezető felvétele, ...) - külön a
@@ -59,6 +65,9 @@ src/
     company.ts        Kft.-specifikus paraméterek (törzstőke, könyvelési
                      díj, művezető bér/autonómia-bónusz, toborzási idő
                      szakmánként, osztalék szocho-plafon).
+    realEstate.ts     Kerületenkénti induló ár/m²/bérleti díj és piaci
+                     ciklus paraméterek, bérbeadási/karbantartási
+                     költségek, tőkenyereség-adó sávok, hitel futamidő.
   state/
     persistence.ts  localStorage mentési helyek + JSON export/import
   ui/             React komponensek (StartScreen, Dashboard, TradePanel,
@@ -99,10 +108,21 @@ a `nextMonth`-on mennek keresztül, hanem saját tiszta függvények
   részleg rosszabbul teljesít (spec szerint). Céges pénz külön számlán
   (nem automatikusan a tulajdonosé) — osztalékfelvétel 15% SZJA + 13%
   szocho mellett (éves szocho-plafonnal).
-- **Phase 4–7** — tervezve, lásd a feladatleírást: lakáspiac és
-  lakáshitel; tőzsde/céges hitel/holding; diplomás karrier és SaaS
-  mellékvállalkozás; véletlen események, magánélet, életösszefoglaló és
-  sanity-check tesztek.
+- **Phase 4 (kész)** — lakáspiac 5 helyszínnel (XI., XIII., VIII./IX.,
+  egy külső kerület, egy vidéki egyetemváros), kerületenkénti ár/m² és
+  bérleti díj, ami havonta driftel+ciklikusan hullámzik+zajos (tehát
+  nem mindig nő); lakásvásárlás saját célra vagy bérbeadásra (4%
+  vagyonszerzési illeték, ügyvédi díj, bérbeadásnál bútorozási
+  költség); lakáshitel JTM (nettó jövedelem 800e Ft alatt/felett
+  50%/60%) és HFM (max. 80%) korlátokkal, Otthon Start (3%, csak első,
+  saját lakásra, egyszer), előtörlesztés; bérbeadás üresjárattal
+  (túlárazás esetén nagyobb eséllyel), 15% SZJA 10%-os költséghányaddal,
+  véletlen javítási/bérlőkár-események, állapotromlás; eladáskor az
+  5 évnél rövidebb tartásra a valós, évente csökkenő adóköteles
+  hányaddal számolt nyereségadó (5 év után adómentes).
+- **Phase 5–7** — tervezve, lásd a feladatleírást: tőzsde/céges
+  hitel/holding; diplomás karrier és SaaS mellékvállalkozás; véletlen
+  események, magánélet, életösszefoglaló és sanity-check tesztek.
 
 ## Ismert egyszerűsítések
 
@@ -122,3 +142,11 @@ a `nextMonth`-on mennek keresztül, hanem saját tiszta függvények
   on-the-job fejlődés, szemben a tulajdonos saját XP-rendszerével).
 - A KIVA adónem egyszerűsítve, flat rátaként a profitra van alkalmazva
   (a valós KIVA alapja ennél árnyaltabb, pénzforgalom-szemléletű).
+- A lakáshitel egységesen 20 éves futamidővel (10+ éves kamatfixálás
+  sávja) van modellezve; a rövidebb futamidőkhöz tartozó eltérő JTM-
+  limit nincs külön kezelve. Céges (DSCR-alapú) ingatlanhitel és
+  holdingstruktúra Phase 5-ben.
+- Az ingatlan-eladásnál nincs külön ügynöki jutalék/értékesítési
+  költség, csak a tőkenyereség-adó.
+- A piaci ciklus/zaj paraméterei (amplitúdó, periódus, szórás) ASSUMPTION
+  becslések, nem kalibráltak valós historikus adatsorra.
