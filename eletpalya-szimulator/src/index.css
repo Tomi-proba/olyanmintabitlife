@@ -282,3 +282,77 @@ button:disabled {
 .trade-panel button.danger:hover {
   background: #b91c1c;
 }
+
+.company-panel {
+  background: white;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.department-card {
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.department-card label,
+.company-panel > label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  max-width: 260px;
+}
+
+.department-card input[type='number'],
+.company-panel input[type='number'],
+.new-department select {
+  padding: 8px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+.department-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.department-actions button,
+.new-department button {
+  background: #2563eb;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.department-actions button:hover:not(:disabled),
+.new-department button:hover {
+  background: #1d4ed8;
+}
+
+.warning-text {
+  color: #b45309;
+  font-size: 13px;
+}
+
+.new-department {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}

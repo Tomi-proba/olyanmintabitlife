@@ -4,6 +4,7 @@ import {
   SIMULATION_START_YEAR,
   STARTING_RENT_HUF,
 } from '../config/economy'
+import type { CompanyState } from './company'
 import { createRng } from './rng'
 import type { TradeState } from './trade'
 
@@ -42,6 +43,9 @@ export type MonthlyReport = {
   netWorthHuf: number
   tradeIncomeHuf?: number
   tradeEvent?: string // short human-readable note, e.g. a promotion or a mistake
+  companyProfitHuf?: number
+  dividendNetHuf?: number
+  companyEvents?: string[]
 }
 
 export type GameState = {
@@ -54,6 +58,8 @@ export type GameState = {
   career: CareerState
   livingCostHuf: number
   trade?: TradeState
+  company?: CompanyState
+  dividendSzochoPaidThisYearHuf: number
   history: MonthlyReport[]
   gameOver: boolean
 }
@@ -67,6 +73,11 @@ export type Decisions = {
   trade?: {
     hourlyRateHuf: number
     allocatedHoursPerMonth: number
+  }
+  // Only read while state.company exists.
+  company?: {
+    hourlyRateHufByDepartment: Partial<Record<string, number>>
+    dividendWithdrawalHuf: number
   }
 }
 
@@ -97,6 +108,7 @@ export function initialState(inputs: NewGameInputs): GameState {
       weeklyHours: inputs.weeklyHours,
     },
     livingCostHuf: STARTING_RENT_HUF,
+    dividendSzochoPaidThisYearHuf: 0,
     history: [],
     gameOver: false,
   }
@@ -107,7 +119,8 @@ export function netWorth(state: GameState): number {
     state.finances.cash +
     state.finances.governmentBonds +
     state.finances.etf +
-    state.finances.tbsz
+    state.finances.tbsz +
+    (state.company?.companyCashHuf ?? 0)
   )
 }
 

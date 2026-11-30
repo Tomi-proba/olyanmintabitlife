@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { nextMonth } from '../engine/nextMonth'
 import { createRng } from '../engine/rng'
 import { type Decisions, type GameState, netWorth } from '../engine/state'
+import { CompanyPanel, type CompanyDecisions } from './CompanyPanel'
 import { NetWorthChart } from './NetWorthChart'
 import { SaveLoadPanel } from './SaveLoadPanel'
 import { TradePanel } from './TradePanel'
@@ -25,10 +26,23 @@ export function Dashboard({ state, onStateChange }: Props) {
       ? { hourlyRateHuf: state.trade.hourlyRateHuf, allocatedHoursPerMonth: state.trade.allocatedHoursPerMonth }
       : { hourlyRateHuf: 0, allocatedHoursPerMonth: 0 })
 
+  const [companyDecisions, setCompanyDecisions] = useState<CompanyDecisions>({
+    hourlyRateHufByDepartment: {},
+    dividendWithdrawalHuf: 0,
+  })
+
   function decisions(): Decisions {
     return {
       bondAllocationRatio,
       trade: state.trade?.stage === 'vallalkozo' ? resolvedTradeDecisions : undefined,
+      company: state.company
+        ? {
+            hourlyRateHufByDepartment: companyDecisions.hourlyRateHufByDepartment as Partial<
+              Record<string, number>
+            >,
+            dividendWithdrawalHuf: companyDecisions.dividendWithdrawalHuf,
+          }
+        : undefined,
     }
   }
 
@@ -64,7 +78,7 @@ export function Dashboard({ state, onStateChange }: Props) {
       <section className="stat-grid">
         <div className="stat-card">
           <span className="stat-label">
-            Havi nettó jövedelem{state.trade?.stage === 'vallalkozo' ? ' (utolsó hónap)' : ''}
+            Havi nettó jövedelem{state.trade?.stage === 'vallalkozo' || state.company ? ' (utolsó hónap)' : ''}
           </span>
           <span className="stat-value">{formatHuf(totalIncomeHuf)}</span>
         </div>
@@ -124,16 +138,26 @@ export function Dashboard({ state, onStateChange }: Props) {
             <li>Megélhetés: {formatHuf(lastReport.livingCostHuf)}</li>
             <li>Havi egyenleg: {formatHuf(lastReport.netCashFlowHuf)}</li>
             {lastReport.tradeEvent && <li>Esemény: {lastReport.tradeEvent}</li>}
+            {lastReport.companyEvents?.map((event, i) => <li key={i}>Esemény: {event}</li>)}
           </ul>
         </section>
       )}
 
-      <TradePanel
-        state={state}
-        onStateChange={onStateChange}
-        tradeDecisions={resolvedTradeDecisions}
-        onTradeDecisionsChange={setTradeDecisionsOverride}
-      />
+      {state.company ? (
+        <CompanyPanel
+          state={state}
+          onStateChange={onStateChange}
+          decisions={companyDecisions}
+          onDecisionsChange={setCompanyDecisions}
+        />
+      ) : (
+        <TradePanel
+          state={state}
+          onStateChange={onStateChange}
+          tradeDecisions={resolvedTradeDecisions}
+          onTradeDecisionsChange={setTradeDecisionsOverride}
+        />
+      )}
 
       <SaveLoadPanel state={state} onLoad={onStateChange} />
     </div>

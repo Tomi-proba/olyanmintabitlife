@@ -41,9 +41,14 @@ src/
                             XP-szintezés
     tax.ts                 Adószámítások (átalányadó eddig; TAO/dividend a
                             következő fázisokban)
+    company.ts              Kft.: részlegek, alkalmazottak (toborzás,
+                              felmondás, bér), "nélkülem is működik"
+                              (autonómia) mutató, művezető/folyamat-
+                              befektetés
     actions.ts             Diszkrét, egyszeri döntések (képzés indítása,
-                            vállalkozóvá válás, ...) - külön a havi
-                            nextMonth-tól
+                            vállalkozóvá válás, Kft. alapítása,
+                            alkalmazott/művezető felvétele, ...) - külön a
+                            havi nextMonth-tól
   config/
     economy.ts      MINDEN gazdasági/adó paraméter itt, forrással vagy
                      "ASSUMPTION" jelöléssel ott, ahol a pontos 2026-os
@@ -51,6 +56,9 @@ src/
     trades.ts        Szakmánkénti paraméterek (képzési idő, bérsávok,
                      piaci óradíj, szezonalitás), ugyanazzal a forrás/
                      ASSUMPTION konvencióval.
+    company.ts        Kft.-specifikus paraméterek (törzstőke, könyvelési
+                     díj, művezető bér/autonómia-bónusz, toborzási idő
+                     szakmánként, osztalék szocho-plafon).
   state/
     persistence.ts  localStorage mentési helyek + JSON export/import
   ui/             React komponensek (StartScreen, Dashboard, TradePanel,
@@ -80,10 +88,21 @@ a `nextMonth`-on mennek keresztül, hanem saját tiszta függvények
   többet hibázik (ingyenes javítás + hírnévvesztés). Átalányadó
   (45% költséghányad, SZJA 15%, TB 18,5%, főállásnál minimálbér-padló a
   járulékalapra) `engine/tax.ts`-ben, külön tesztelve.
-- **Phase 3–7** — tervezve, lásd a feladatleírást: Kft./alkalmazottak/
-  részlegek; lakáspiac és lakáshitel; tőzsde/céges hitel/holding;
-  diplomás karrier és SaaS mellékvállalkozás; véletlen események,
-  magánélet, életösszefoglaló és sanity-check tesztek.
+- **Phase 3 (kész)** — Kft. alapítása (törzstőke 3M Ft, TAO vagy KIVA
+  választható) egy főállású egyéni vállalkozóból; alkalmazottak felvétele
+  toborzási idővel (szakmánként eltérő, "hiányszakma"), véletlenszerű
+  kezdő szakmai szinttel, bér-szeniority prémiummal, havi felmondási
+  eséllyel (hírnévvel csökken); "nélkülem is működik" (autonómia) mutató
+  művezető felvételével (+25) és folyamat/szoftver-befektetéssel (+20),
+  ami csökkenti a tulajdonos szükséges óraszámát; új részleg nyitható
+  bármelyik szakmában, de ha a meglévő autonómiája 70 alatt van, minden
+  részleg rosszabbul teljesít (spec szerint). Céges pénz külön számlán
+  (nem automatikusan a tulajdonosé) — osztalékfelvétel 15% SZJA + 13%
+  szocho mellett (éves szocho-plafonnal).
+- **Phase 4–7** — tervezve, lásd a feladatleírást: lakáspiac és
+  lakáshitel; tőzsde/céges hitel/holding; diplomás karrier és SaaS
+  mellékvállalkozás; véletlen események, magánélet, életösszefoglaló és
+  sanity-check tesztek.
 
 ## Ismert egyszerűsítések
 
@@ -96,6 +115,10 @@ a `nextMonth`-on mennek keresztül, hanem saját tiszta függvények
 - Nyugdíj és 65 éves kor utáni jövedelem-átalakulás még nincs modellezve;
   a szimuláció 80 éves korig fut, a nyugdíjszámítás a záró fázisban
   készül el.
-- A vállalkozói kereslet/árazás/hírnév-modell egyszerűsített (nincs
-  explicit ügyfélszerzési csatorna — ajánlás/hirdetés/weboldal —, ez a
-  hírnév-mutatóba van sűrítve); Kft./alkalmazottak/részlegek Phase 3-ban.
+- A vállalkozói és céges kereslet/árazás/hírnév-modell egyszerűsített
+  (nincs explicit ügyfélszerzési csatorna — ajánlás/hirdetés/weboldal —,
+  ez a hírnév-mutatóba van sűrítve).
+- Az alkalmazottak szakmai szintje felvétel után rögzített (nincs még
+  on-the-job fejlődés, szemben a tulajdonos saját XP-rendszerével).
+- A KIVA adónem egyszerűsítve, flat rátaként a profitra van alkalmazva
+  (a valós KIVA alapja ennél árnyaltabb, pénzforgalom-szemléletű).

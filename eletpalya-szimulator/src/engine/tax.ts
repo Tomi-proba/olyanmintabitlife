@@ -1,9 +1,12 @@
 import {
+  CORPORATE_TAX_RATE,
   FLAT_RATE_TAX_COST_RATIO_DEFAULT,
+  KIVA_RATE,
   MINIMUM_WAGE_GROSS_MONTHLY_HUF,
   PERSONAL_INCOME_TAX_RATE,
   SOCIAL_SECURITY_CONTRIBUTION_RATE,
 } from '../config/economy'
+import { DIVIDEND_SZOCHO_ANNUAL_CAP_HUF, DIVIDEND_SZOCHO_RATE } from '../config/company'
 
 export type FlatRateTaxResult = {
   revenueHuf: number
@@ -36,4 +39,49 @@ export function calculateFlatRateTax(
   const socialContributionHuf = socialBaseHuf * SOCIAL_SECURITY_CONTRIBUTION_RATE
   const netIncomeHuf = revenueHuf - szjaHuf - socialContributionHuf
   return { revenueHuf, taxableBaseHuf, szjaHuf, socialContributionHuf, netIncomeHuf }
+}
+
+export type CorporateTaxRegime = 'tao' | 'kiva'
+
+export type CorporateTaxResult = {
+  profitHuf: number
+  taxHuf: number
+  netProfitHuf: number
+}
+
+// TAO (9%) or KIVA (10%) on company profit. Real KIVA has a different
+// (cash-flow-ish) base; approximated here as a flat rate on the same
+// profit figure, which is close enough at this simulation's fidelity and
+// keeps the two regimes directly comparable for the player.
+export function calculateCorporateTax(profitHuf: number, regime: CorporateTaxRegime): CorporateTaxResult {
+  const taxableProfitHuf = Math.max(0, profitHuf)
+  const rate = regime === 'tao' ? CORPORATE_TAX_RATE : KIVA_RATE
+  const taxHuf = taxableProfitHuf * rate
+  return { profitHuf, taxHuf, netProfitHuf: profitHuf - taxHuf }
+}
+
+export type DividendTaxResult = {
+  grossHuf: number
+  szjaHuf: number
+  szochoHuf: number
+  netHuf: number
+  szochoPaidThisYearAfterHuf: number
+}
+
+// Dividend withdrawal from a company to its owner: 15% SZJA plus 13%
+// szocho, the szocho capped per calendar year (the spec's "(plafonnal)").
+// szochoPaidThisYearSoFarHuf lets nextMonth track the running total across
+// months without this function needing to be a method on GameState.
+export function calculateDividendTax(grossHuf: number, szochoPaidThisYearSoFarHuf: number): DividendTaxResult {
+  const szjaHuf = grossHuf * PERSONAL_INCOME_TAX_RATE
+  const szochoRemainingCapHuf = Math.max(0, DIVIDEND_SZOCHO_ANNUAL_CAP_HUF - szochoPaidThisYearSoFarHuf)
+  const szochoHuf = Math.min(grossHuf * DIVIDEND_SZOCHO_RATE, szochoRemainingCapHuf)
+  const netHuf = grossHuf - szjaHuf - szochoHuf
+  return {
+    grossHuf,
+    szjaHuf,
+    szochoHuf,
+    netHuf,
+    szochoPaidThisYearAfterHuf: szochoPaidThisYearSoFarHuf + szochoHuf,
+  }
 }

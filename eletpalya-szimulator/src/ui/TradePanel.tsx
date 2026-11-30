@@ -1,7 +1,13 @@
 import { useState } from 'react'
-import { startSoleTraderAction, startTradeTrainingAction, quitTradeAction } from '../engine/actions'
+import {
+  foundCompanyAction,
+  startSoleTraderAction,
+  startTradeTrainingAction,
+  quitTradeAction,
+} from '../engine/actions'
 import type { GameState } from '../engine/state'
 import { canBecomeSoleTrader, skillLevelFromXp, type TrainingFormat } from '../engine/trade'
+import { MIN_FOUNDING_CAPITAL_HUF } from '../config/company'
 import { TRADES, type TradeType } from '../config/trades'
 import { formatHuf } from './formatters'
 
@@ -149,6 +155,22 @@ export function TradePanel({ state, onStateChange, tradeDecisions, onTradeDecisi
         </label>
         {lastReport?.tradeIncomeHuf !== undefined && (
           <p>Legutóbbi havi vállalkozói nettó eredmény: {formatHuf(lastReport.tradeIncomeHuf)}</p>
+        )}
+        {trade.isFullTime && (
+          <div className="trade-actions">
+            <button
+              disabled={state.finances.cash < MIN_FOUNDING_CAPITAL_HUF}
+              onClick={() => onStateChange(foundCompanyAction(state, 'tao'))}
+            >
+              Kft. alapítása — TAO ({formatHuf(MIN_FOUNDING_CAPITAL_HUF)} törzstőke)
+            </button>
+            <button
+              disabled={state.finances.cash < MIN_FOUNDING_CAPITAL_HUF}
+              onClick={() => onStateChange(foundCompanyAction(state, 'kiva'))}
+            >
+              Kft. alapítása — KIVA
+            </button>
+          </div>
         )}
         <button className="danger" onClick={() => onStateChange(quitTradeAction(state))}>
           Vállalkozás megszüntetése
