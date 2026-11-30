@@ -5,6 +5,7 @@ import {
   advanceCompanyMonth,
   advanceDepartment,
   emptyDepartment,
+  fireEmployee,
   foundCompany,
   hireForeman,
   ownerHoursRequired,
@@ -67,6 +68,36 @@ describe('foundCompany / emptyDepartment', () => {
     expect(dept.reputationScore).toBe(40)
     expect(dept.employees).toHaveLength(0)
   })
+
+  it('starts the céges befektetés (ETF/bonds) treasury at zero', () => {
+    const company = foundCompany('villanyszerelo', 'tao', 55, 7000)
+    expect(company.etfBalanceHuf).toBe(0)
+    expect(company.etfCostBasisHuf).toBe(0)
+    expect(company.bondsHuf).toBe(0)
+  })
+})
+
+describe('fireEmployee', () => {
+  it('removes only the named employee', () => {
+    const department: Department = {
+      ...emptyDepartment('villanyszerelo'),
+      employees: [
+        { id: 'e1', skillLevel: 2, reliability: 60, netWageHuf: 400_000 },
+        { id: 'e2', skillLevel: 3, reliability: 70, netWageHuf: 450_000 },
+      ],
+    }
+    const result = fireEmployee(department, 'e1')
+    expect(result.employees.map((e) => e.id)).toEqual(['e2'])
+  })
+
+  it('is a no-op when the employee id is not found', () => {
+    const department: Department = {
+      ...emptyDepartment('villanyszerelo'),
+      employees: [{ id: 'e1', skillLevel: 2, reliability: 60, netWageHuf: 400_000 }],
+    }
+    const result = fireEmployee(department, 'missing')
+    expect(result.employees).toHaveLength(1)
+  })
 })
 
 describe('advanceDepartment', () => {
@@ -121,6 +152,18 @@ describe('advanceDepartment', () => {
     expect(ownerHoursRequired(high)).toBeLessThan(ownerHoursRequired(low))
     expect(ownerHoursRequired(high)).toBeCloseTo(0, 6)
   })
+
+  it('boosts reputation more with a marketing budget than without one', () => {
+    const withoutMarketing = advanceDepartment(dept(), 0, false, createRng(4))
+    const withMarketing = advanceDepartment(dept(), 0, false, createRng(4), 100_000)
+    expect(withMarketing.department.reputationScore).toBeGreaterThan(withoutMarketing.department.reputationScore)
+    expect(withMarketing.marketingCostHuf).toBe(100_000)
+  })
+
+  it('reports zero marketing cost when no budget is given', () => {
+    const result = advanceDepartment(dept(), 0, false, createRng(4))
+    expect(result.marketingCostHuf).toBe(0)
+  })
 })
 
 describe('advanceCompanyMonth', () => {
@@ -166,5 +209,12 @@ describe('advanceCompanyMonth', () => {
     // be either, but a single bad month is fine.
     expect(result.tax.profitHuf).toBeLessThan(15_000_000)
     expect(result.tax.profitHuf).toBeGreaterThan(-5_000_000)
+  })
+
+  it('subtracts the marketing budget from profit when one is given per department', () => {
+    const company = foundCompany('villanyszerelo', 'tao', 40, TRADES.villanyszerelo.marketHourlyRateHuf)
+    const withoutMarketing = advanceCompanyMonth(company, 0, createRng(6))
+    const withMarketing = advanceCompanyMonth(company, 0, createRng(6), 0, { villanyszerelo: 200_000 })
+    expect(withMarketing.tax.profitHuf).toBeLessThan(withoutMarketing.tax.profitHuf)
   })
 })

@@ -164,7 +164,15 @@ a `nextMonth`-on mennek keresztül, hanem saját tiszta függvények
   bármelyik szakmában, de ha a meglévő autonómiája 70 alatt van, minden
   részleg rosszabbul teljesít (spec szerint). Céges pénz külön számlán
   (nem automatikusan a tulajdonosé) — osztalékfelvétel 15% SZJA + 13%
-  szocho mellett (éves szocho-plafonnal).
+  szocho mellett (éves szocho-plafonnal). Alkalmazott elbocsátható
+  azonnal, végkielégítés nélkül (`fireEmployeeAction`); marketing/
+  hírnév-befektetés departmentenként (havi összeg, csökkenő hozadékkal,
+  az organikus hírnév-drift mellett); fedezetlen, általános céges
+  forgóeszközhitel (nem csak ingatlanhoz köthető céges hitel, max.
+  20M Ft, 5 év); a cég saját számlájáról állampapírba és ETF-be is
+  fektethető (`etfBalanceHuf`/`bondsHuf` a `CompanyState`-en) — az
+  állampapír adómentesen kamatozik (mint a magánszemélyeké), az ETF
+  csak kivételkor adózik, társasági adókulccsal a nyereségrészre.
 - **Phase 4 (kész)** — lakáspiac 5 helyszínnel (XI., XIII., VIII./IX.,
   egy külső kerület, egy vidéki egyetemváros), kerületenkénti ár/m² és
   bérleti díj, ami havonta driftel+ciklikusan hullámzik+zajos (tehát
@@ -269,6 +277,16 @@ a `nextMonth`-on mennek keresztül, hanem saját tiszta függvények
   ez a hírnév-mutatóba van sűrítve).
 - Az alkalmazottak szakmai szintje felvétel után rögzített (nincs még
   on-the-job fejlődés, szemben a tulajdonos saját XP-rendszerével).
+- Az elbocsátás azonnali és végkielégítés-mentes (a jelenlegi
+  alkalmazott-modell nem követi az egyéni szolgálati időt, amihez a
+  valós végkielégítés kötve lenne).
+- Az általános céges forgóeszközhitelnek nincs DSCR/jövedelem-alapú
+  jogosultsági vizsgálata, csak egy fix felső korlátja (20M Ft) - a
+  valóságban egy bank itt is nézné a cég cash flow-ját/fedezetét.
+- A céges állampapír ugyanúgy adómentesen kamatozik, mint a
+  magánszemélyeké, pedig a valóságban egy cég nem feltétlenül kapja meg
+  ugyanazt a retail adómentességet (egyszerűsítés, konzisztensen a
+  személyes állampapír meglévő egyszerűsítésével).
 - A KIVA adónem egyszerűsítve, flat rátaként a profitra van alkalmazva
   (a valós KIVA alapja ennél árnyaltabb, pénzforgalom-szemléletű).
 - A lakáshitel egységesen 20 éves futamidővel (10+ éves kamatfixálás

@@ -7,7 +7,9 @@ import {
   EMPLOYEE_WAGE_SENIORITY_PREMIUM_PER_SKILL_LEVEL,
   FOREMAN_AUTONOMY_BONUS,
   FOREMAN_NET_WAGE_HUF,
+  MARKETING_HUF_PER_REPUTATION_POINT,
   MAX_AUTONOMY_SCORE,
+  MAX_MONTHLY_MARKETING_REPUTATION_BOOST,
   PROCESS_INVESTMENT_AUTONOMY_BONUS,
   RECRUITING_BASE_MONTHS,
 } from '../config/company'
@@ -44,6 +46,14 @@ export type CompanyState = {
   taxRegime: CorporateTaxRegime
   companyCashHuf: number
   departments: Partial<Record<TradeType, Department>>
+  // Céges befektetés: a cég saját számlájáról, a tulajdonosi kivét
+  // (osztalék) megkerülésével befektetett pénz. Az állampapír (bondsHuf)
+  // ugyanúgy adómentesen kamatozik, mint a magánszemélyeké (egyszerűsítés,
+  // lásd README); az ETF (etfBalanceHuf/etfCostBasisHuf) csak kivételkor
+  // adózik, társasági adókulccsal a nyereségrészre.
+  etfBalanceHuf: number
+  etfCostBasisHuf: number
+  bondsHuf: number
 }
 
 // A holding Kft.: no departments/employees of its own (per the spec, it
@@ -86,6 +96,9 @@ export function foundCompany(
         recruitingMonthsRemaining: 0,
       },
     },
+    etfBalanceHuf: 0,
+    etfCostBasisHuf: 0,
+    bondsHuf: 0,
   }
 }
 
@@ -122,6 +135,13 @@ export function investInProcesses(department: Department): Department {
   }
 }
 
+// ASSUMPTION: azonnali, végkielégítés nélküli elbocsátás - a jelenlegi
+// alkalmazott-modell nem követi a szolgálati időt, amihez a valós
+// végkielégítés kötve lenne.
+export function fireEmployee(department: Department, employeeId: string): Department {
+  return { ...department, employees: department.employees.filter((e) => e.id !== employeeId) }
+}
+
 function randomSkillLevelForNewHire(rng: Rng): number {
   // New hires rarely walk in already at master level - weighted toward 1-3.
   const roll = rng.next()
@@ -147,6 +167,7 @@ export type DepartmentMonthResult = {
   wageCostHuf: number
   materialAndToolCostHuf: number
   fixedCostsHuf: number
+  marketingCostHuf: number
   quitEvents: number
   hiredThisMonth: boolean
 }
@@ -156,6 +177,7 @@ export function advanceDepartment(
   monthIndex0to11: number,
   expansionPenaltyActive: boolean,
   rng: Rng,
+  marketingBudgetHuf = 0,
 ): DepartmentMonthResult {
   const def = TRADES[department.trade]
   let employees = department.employees
@@ -228,9 +250,16 @@ export function advanceDepartment(
     employees.reduce((sum, e) => sum + e.netWageHuf, 0) + (department.hasForeman ? FOREMAN_NET_WAGE_HUF : 0)
   const fixedCostsHuf = SOLO_FIXED_COSTS_HUF[department.trade]
 
+  const marketingCostHuf = Math.max(0, marketingBudgetHuf)
+  const marketingReputationBoost = Math.min(
+    MAX_MONTHLY_MARKETING_REPUTATION_BOOST,
+    marketingCostHuf / MARKETING_HUF_PER_REPUTATION_POINT,
+  )
+
   const overloadPenalty = demandHours > totalCapacityHours * 1.3 && employees.length > 0 ? 1 : 0
   const mistakePenalty = hadQualityMistake ? 1.5 : 0
-  const reputationDelta = 0.3 + averageSkillLevel * 0.2 - overloadPenalty - mistakePenalty - quitEvents * 1.5
+  const reputationDelta =
+    0.3 + averageSkillLevel * 0.2 + marketingReputationBoost - overloadPenalty - mistakePenalty - quitEvents * 1.5
   const reputationScore = clamp(department.reputationScore + reputationDelta, 0, 100)
   const autonomyScore = Math.min(
     MAX_AUTONOMY_SCORE,
@@ -249,6 +278,7 @@ export function advanceDepartment(
     wageCostHuf,
     materialAndToolCostHuf,
     fixedCostsHuf,
+    marketingCostHuf,
     quitEvents,
     hiredThisMonth,
   }
@@ -268,6 +298,7 @@ export function advanceCompanyMonth(
   monthIndex0to11: number,
   rng: Rng,
   externalProfitHuf = 0,
+  marketingBudgetHufByDepartment: Partial<Record<TradeType, number>> = {},
 ): CompanyMonthResult {
   const departmentKeys = Object.keys(company.departments) as TradeType[]
   const expansionPenaltyActive =
@@ -286,11 +317,17 @@ export function advanceCompanyMonth(
   for (const trade of departmentKeys) {
     const department = company.departments[trade]
     if (!department) continue
-    const result = advanceDepartment(department, monthIndex0to11, expansionPenaltyActive, rng)
+    const result = advanceDepartment(
+      department,
+      monthIndex0to11,
+      expansionPenaltyActive,
+      rng,
+      marketingBudgetHufByDepartment[trade] ?? 0,
+    )
     departments[trade] = result.department
     totalRevenueHuf += result.revenueHuf
     totalWageCostHuf += result.wageCostHuf
-    totalOtherCostHuf += result.materialAndToolCostHuf + result.fixedCostsHuf
+    totalOtherCostHuf += result.materialAndToolCostHuf + result.fixedCostsHuf + result.marketingCostHuf
     totalOwnerHoursRequired += ownerHoursRequired(result.department)
     if (result.hiredThisMonth) events.push(`${TRADES[trade].label}: új alkalmazott állt munkába.`)
     if (result.quitEvents > 0) events.push(`${TRADES[trade].label}: ${result.quitEvents} alkalmazott felmondott.`)

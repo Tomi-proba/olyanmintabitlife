@@ -7,7 +7,7 @@ import { advanceInvestments } from './investments'
 import { advanceMacroRatesAnnually } from './macro'
 import { advanceLoanMonth, prepayLoan, type Loan } from './mortgage'
 import { calculatePensionHuf } from './pension'
-import { advanceMarket, advancePropertyMonth, type PropertyOwnerType } from './property'
+import { advanceMarket, advancePropertyMonth } from './property'
 import { advancePartnerRelationshipForMonth } from './relationships'
 import type { Rng } from './rng'
 import { advanceSaasForMonth } from './saas'
@@ -125,17 +125,13 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     return result.property
   })
 
-  const ownerTypeByLoanId = new Map<string, PropertyOwnerType>(
-    properties.filter((p) => p.loanId).map((p) => [p.loanId as string, p.ownerType]),
-  )
-
   let personalMortgagePaymentHuf = 0
   let personalPrepaymentHuf = 0
   let companyLoanPaymentHuf = 0
   let holdingLoanPaymentHuf = 0
   const loans: Loan[] = []
   for (const loan of state.loans) {
-    const ownerType = ownerTypeByLoanId.get(loan.id) ?? 'personal'
+    const ownerType = loan.ownerType
     const requestedPrepayHuf = Math.max(0, decisions.prepaymentByLoanId?.[loan.id] ?? 0)
     const appliedPrepayHuf = Math.min(requestedPrepayHuf, loan.principalRemainingHuf)
     const afterPrepay = appliedPrepayHuf > 0 ? prepayLoan(loan, appliedPrepayHuf) : loan
@@ -158,6 +154,25 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     if (result.loan) loans.push(result.loan)
   }
 
+  // --- Investments (ETF/TBSZ) --- (computed before the Company block so
+  // the company's own ETF treasury below can reuse this month's already-
+  // rolled market return instead of advancing the shared stock index twice)
+  const etfContributionHuf = Math.max(0, decisions.etfContributionHuf ?? 0)
+  const tbszContributionHuf = state.finances.tbszOpenedDate ? Math.max(0, decisions.tbszContributionHuf ?? 0) : 0
+  const investmentResult = advanceInvestments(
+    {
+      etfBalanceHuf: state.finances.etfBalanceHuf,
+      etfCostBasisHuf: state.finances.etfCostBasisHuf,
+      tbszBalanceHuf: state.finances.tbszBalanceHuf,
+      tbszCostBasisHuf: state.finances.tbszCostBasisHuf,
+      tbszOpenedDate: state.finances.tbszOpenedDate,
+    },
+    state.stockIndexValue,
+    etfContributionHuf,
+    tbszContributionHuf,
+    rng,
+  )
+
   // --- Company (Kft.) ---
   let company = state.company
   let companyProfitHuf: number | undefined
@@ -168,7 +183,13 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
   let companyOwnerHoursRequired = 0
   if (company) {
     const withRates = applyHourlyRateDecisions(company, decisions.company)
-    const companyResult = advanceCompanyMonth(withRates, state.date.month - 1, rng, companyPropertyProfitHuf)
+    const companyResult = advanceCompanyMonth(
+      withRates,
+      state.date.month - 1,
+      rng,
+      companyPropertyProfitHuf,
+      decisions.company?.marketingBudgetHufByDepartment,
+    )
     company = { ...companyResult.company, companyCashHuf: companyResult.company.companyCashHuf - companyLoanPaymentHuf }
     companyProfitHuf = companyResult.tax.netProfitHuf
     companyEvents = companyResult.events.length > 0 ? companyResult.events : undefined
@@ -186,6 +207,27 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
       company = { ...company, companyCashHuf: company.companyCashHuf - withdrawalHuf }
       dividendNetHuf = dividend.netHuf
       dividendSzochoPaidThisYearHuf = dividend.szochoPaidThisYearAfterHuf
+    }
+
+    // Céges befektetés: állampapír (adómentesen kamatozik, mint a
+    // személyeseké) + ETF (ugyanazt a havi hozamot követi, mint a
+    // személyes ETF, csak kivételkor adózik társasági adókulccsal).
+    const companyEtfContributionHuf = Math.max(
+      0,
+      Math.min(decisions.company?.etfContributionHuf ?? 0, company.companyCashHuf),
+    )
+    const cashAfterCompanyEtfHuf = company.companyCashHuf - companyEtfContributionHuf
+    const companyBondContributionHuf = Math.max(
+      0,
+      Math.min(decisions.company?.bondContributionHuf ?? 0, cashAfterCompanyEtfHuf),
+    )
+    const companyBondInterestHuf = company.bondsHuf * (GOVERNMENT_BOND_ANNUAL_RATE / 12)
+    company = {
+      ...company,
+      companyCashHuf: cashAfterCompanyEtfHuf - companyBondContributionHuf,
+      etfBalanceHuf: Math.max(0, company.etfBalanceHuf * (1 + investmentResult.monthlyReturn)) + companyEtfContributionHuf,
+      etfCostBasisHuf: company.etfCostBasisHuf + companyEtfContributionHuf,
+      bondsHuf: company.bondsHuf + companyBondInterestHuf + companyBondContributionHuf,
     }
   }
 
@@ -210,23 +252,6 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
       dividendSzochoPaidThisYearHuf = dividend.szochoPaidThisYearAfterHuf
     }
   }
-
-  // --- Investments (ETF/TBSZ) ---
-  const etfContributionHuf = Math.max(0, decisions.etfContributionHuf ?? 0)
-  const tbszContributionHuf = state.finances.tbszOpenedDate ? Math.max(0, decisions.tbszContributionHuf ?? 0) : 0
-  const investmentResult = advanceInvestments(
-    {
-      etfBalanceHuf: state.finances.etfBalanceHuf,
-      etfCostBasisHuf: state.finances.etfCostBasisHuf,
-      tbszBalanceHuf: state.finances.tbszBalanceHuf,
-      tbszCostBasisHuf: state.finances.tbszCostBasisHuf,
-      tbszOpenedDate: state.finances.tbszOpenedDate,
-    },
-    state.stockIndexValue,
-    etfContributionHuf,
-    tbszContributionHuf,
-    rng,
-  )
 
   // --- Időkeret/energia/kapcsolatok ---
   const totalCommittedHours = computeMonthlyCommittedHours({

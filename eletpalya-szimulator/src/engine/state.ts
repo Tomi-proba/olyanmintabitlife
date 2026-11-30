@@ -127,6 +127,11 @@ export type Decisions = {
     dividendWithdrawalHuf: number
     // Tax-free transfer of company cash into the holding (if one exists).
     transferToHoldingHuf?: number
+    // Monthly céges befektetés: a cég saját számlájáról, osztalék nélkül.
+    etfContributionHuf?: number
+    bondContributionHuf?: number
+    // Keyed by trade; marketing/hírnév-befektetés departmentenként.
+    marketingBudgetHufByDepartment?: Partial<Record<string, number>>
   }
   // Only read while state.holding exists.
   holding?: {

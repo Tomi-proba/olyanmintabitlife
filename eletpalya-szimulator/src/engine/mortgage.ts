@@ -12,12 +12,20 @@ import {
   SZECHENYI_MAX_PLUS_MAX_YEARS,
   SZECHENYI_MAX_PLUS_RATE,
 } from '../config/economy'
-import { COMPANY_LOAN_ANNUAL_RATE, COMPANY_LOAN_TERM_YEARS } from '../config/company'
+import {
+  COMPANY_LOAN_ANNUAL_RATE,
+  COMPANY_LOAN_TERM_YEARS,
+  GENERAL_COMPANY_LOAN_TERM_YEARS,
+} from '../config/company'
 import { MORTGAGE_TERM_YEARS } from '../config/realEstate'
+import type { PropertyOwnerType } from './property'
 
 export type Loan = {
   id: string
-  propertyId: string
+  // undefined for a general-purpose loan not tied to a specific property
+  // (e.g. a company working-capital loan).
+  propertyId: string | undefined
+  ownerType: PropertyOwnerType
   principalRemainingHuf: number
   annualRate: number
   monthlyPaymentHuf: number
@@ -85,6 +93,7 @@ export function createMortgage(
   return {
     id,
     propertyId,
+    ownerType: 'personal',
     principalRemainingHuf: principalHuf,
     annualRate,
     monthlyPaymentHuf: calculateMonthlyPayment(principalHuf, annualRate, termMonths),
@@ -137,6 +146,7 @@ export function createCompanyLoan(
   principalHuf: number,
   useSzechenyi: boolean,
   currentMarketRate: number = COMPANY_LOAN_ANNUAL_RATE,
+  ownerType: Extract<PropertyOwnerType, 'company' | 'holding'> = 'company',
 ): Loan {
   const annualRate = useSzechenyi ? SZECHENYI_MAX_PLUS_RATE : currentMarketRate
   const termYears = useSzechenyi ? SZECHENYI_MAX_PLUS_MAX_YEARS : COMPANY_LOAN_TERM_YEARS
@@ -144,6 +154,7 @@ export function createCompanyLoan(
   return {
     id,
     propertyId,
+    ownerType,
     principalRemainingHuf: principalHuf,
     annualRate,
     monthlyPaymentHuf: calculateMonthlyPayment(principalHuf, annualRate, termMonths),
@@ -157,3 +168,22 @@ export function szechenyiArrangementFee(principalHuf: number): number {
 }
 
 export const SZECHENYI_MAX_LOAN_HUF = SZECHENYI_MAX_PLUS_MAX_HUF
+
+// --- Általános, fedezetlen céges forgóeszközhitel (nem ingatlanhoz kötött) ---
+export function createGeneralCompanyLoan(
+  id: string,
+  principalHuf: number,
+  currentMarketRate: number = COMPANY_LOAN_ANNUAL_RATE,
+): Loan {
+  const termMonths = GENERAL_COMPANY_LOAN_TERM_YEARS * 12
+  return {
+    id,
+    propertyId: undefined,
+    ownerType: 'company',
+    principalRemainingHuf: principalHuf,
+    annualRate: currentMarketRate,
+    monthlyPaymentHuf: calculateMonthlyPayment(principalHuf, currentMarketRate, termMonths),
+    monthsRemaining: termMonths,
+    isOtthonStart: false,
+  }
+}

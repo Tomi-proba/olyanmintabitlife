@@ -6,6 +6,7 @@ import {
   COMPANY_LOAN_RATE_SPREAD_OVER_MORTGAGE,
   COMPANY_LOAN_TERM_YEARS,
   COMPANY_PROPERTY_MIN_EQUITY_RATIO,
+  GENERAL_COMPANY_LOAN_MAX_HUF,
   MIN_FOUNDING_CAPITAL_HUF,
   PROCESS_INVESTMENT_COST_HUF,
 } from '../config/company'
@@ -26,13 +27,14 @@ import { TRADES, type TradeType } from '../config/trades'
 import { careerStateToCareerLike, startCorporateCareer, switchJob } from './career'
 import {
   emptyDepartment,
+  fireEmployee,
   foundCompany,
   foundHolding,
   hireForeman,
   investInProcesses,
   startRecruiting,
 } from './company'
-import { withdrawFromEtf, withdrawFromTbsz } from './investments'
+import { computeGainFraction, withdrawFromEtf, withdrawFromTbsz } from './investments'
 import {
   canHaveChild,
   canMarry,
@@ -45,6 +47,7 @@ import {
 import {
   checkMortgageEligibility,
   createCompanyLoan,
+  createGeneralCompanyLoan,
   createMortgage,
   maxCompanyLoanByDscr,
   maxPrincipalForPayment,
@@ -59,7 +62,7 @@ import {
   type PropertyOwnerType,
 } from './property'
 import { saasSaleValueHuf, startSaas, type SaasLaunchedState } from './saas'
-import type { CorporateTaxRegime } from './tax'
+import { calculateCorporateTax, type CorporateTaxRegime } from './tax'
 import { canBecomeSoleTrader, startSoleTrader, startTradeTraining, type TrainingFormat } from './trade'
 import { createRng } from './rng'
 import type { GameState } from './state'
@@ -152,6 +155,71 @@ export function investInProcessesAction(state: GameState, trade: TradeType): Gam
     company: {
       ...state.company,
       departments: { ...state.company.departments, [trade]: investInProcesses(existing) },
+    },
+  }
+}
+
+export function fireEmployeeAction(state: GameState, trade: TradeType, employeeId: string): GameState {
+  if (!state.company) return state
+  const existing = state.company.departments[trade]
+  if (!existing) return state
+  return {
+    ...state,
+    company: {
+      ...state.company,
+      departments: { ...state.company.departments, [trade]: fireEmployee(existing, employeeId) },
+    },
+  }
+}
+
+// Fedezetlen, ingatlanhoz nem kötött céges forgóeszközhitel - a rendes havi
+// törlesztés és az előtörlesztés (decisions.prepaymentByLoanId) ugyanazon
+// az általános loans-feldolgozáson megy keresztül, mint minden más hitel.
+export function takeCompanyLoanAction(state: GameState, amountHuf: number): GameState {
+  if (!state.company) return state
+  const principalHuf = Math.min(Math.max(0, amountHuf), GENERAL_COMPANY_LOAN_MAX_HUF)
+  if (principalHuf < 1_000) return state
+  const currentCompanyLoanRate = state.macroRates.mortgageBaseRate + COMPANY_LOAN_RATE_SPREAD_OVER_MORTGAGE
+  const loan = createGeneralCompanyLoan(`loan-${nextLoanId++}`, principalHuf, currentCompanyLoanRate)
+  return {
+    ...state,
+    company: { ...state.company, companyCashHuf: state.company.companyCashHuf + principalHuf },
+    loans: [...state.loans, loan],
+  }
+}
+
+// A cég saját ETF-egyenlegének kivétele a céges számlára - a nyereségrész
+// a kivétel pillanatában a társasági adókulccsal (TAO/KIVA) adózik, a
+// tőkerész adómentes, ugyanúgy, mint a személyes ETF-nél (csak ott SZJA).
+export function withdrawCompanyEtfAction(state: GameState, amountHuf: number): GameState {
+  if (!state.company) return state
+  const grossHuf = Math.min(Math.max(0, amountHuf), state.company.etfBalanceHuf)
+  const gainFraction = computeGainFraction(state.company.etfBalanceHuf, state.company.etfCostBasisHuf)
+  const gainHuf = grossHuf * gainFraction
+  const costBasisPortionHuf = grossHuf - gainHuf
+  const tax = calculateCorporateTax(gainHuf, state.company.taxRegime)
+  return {
+    ...state,
+    company: {
+      ...state.company,
+      companyCashHuf: state.company.companyCashHuf + grossHuf - tax.taxHuf,
+      etfBalanceHuf: state.company.etfBalanceHuf - grossHuf,
+      etfCostBasisHuf: Math.max(0, state.company.etfCostBasisHuf - costBasisPortionHuf),
+    },
+  }
+}
+
+// Állampapír kivétele a céges számlára - adómentes (ugyanaz az
+// egyszerűsítés, mint a magánszemélyek állampapírjánál).
+export function withdrawCompanyBondsAction(state: GameState, amountHuf: number): GameState {
+  if (!state.company) return state
+  const grossHuf = Math.min(Math.max(0, amountHuf), state.company.bondsHuf)
+  return {
+    ...state,
+    company: {
+      ...state.company,
+      companyCashHuf: state.company.companyCashHuf + grossHuf,
+      bondsHuf: state.company.bondsHuf - grossHuf,
     },
   }
 }
@@ -264,6 +332,20 @@ export function prepayMortgageAction(state: GameState, loanId: string, amountHuf
   return {
     ...state,
     finances: { ...state.finances, cash: state.finances.cash - amountHuf },
+    loans: state.loans.map((l) => (l.id === loanId ? prepayLoan(l, amountHuf) : l)),
+  }
+}
+
+// Ugyanaz, mint prepayMortgageAction, csak céges pénzből - a céges
+// (ingatlanhoz kötött vagy általános) hitelek előtörlesztése a céges
+// számláról megy, nem a tulajdonos személyes készpénzéből.
+export function prepayCompanyLoanAction(state: GameState, loanId: string, amountHuf: number): GameState {
+  if (!state.company) return state
+  const loan = state.loans.find((l) => l.id === loanId && l.ownerType === 'company')
+  if (!loan || amountHuf <= 0 || amountHuf > state.company.companyCashHuf) return state
+  return {
+    ...state,
+    company: { ...state.company, companyCashHuf: state.company.companyCashHuf - amountHuf },
     loans: state.loans.map((l) => (l.id === loanId ? prepayLoan(l, amountHuf) : l)),
   }
 }
@@ -385,6 +467,7 @@ export function buyCompanyPropertyAction(
       loanAmountHuf,
       financing.useSzechenyi,
       currentCompanyLoanRate,
+      owner,
     )
     loans.push(loan)
     property.loanId = loan.id

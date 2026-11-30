@@ -76,9 +76,17 @@ function yearsBetween(a: GameDate, b: GameDate): number {
   return b.year - a.year + (b.month - a.month) / 12
 }
 
+// What fraction of the balance is unrealized gain (vs. principal already
+// put in) - shared by every withdrawal-tax calculation in this module and
+// by the company-level ETF withdrawal in actions.ts, which applies the
+// corporate tax rate to this same fraction instead of the personal one.
+export function computeGainFraction(balanceHuf: number, costBasisHuf: number): number {
+  return balanceHuf > 0 ? Math.max(0, 1 - costBasisHuf / balanceHuf) : 0
+}
+
 export function withdrawFromEtf(balanceHuf: number, costBasisHuf: number, amountHuf: number): WithdrawalResult {
   const grossHuf = Math.min(amountHuf, balanceHuf)
-  const gainFraction = balanceHuf > 0 ? Math.max(0, 1 - costBasisHuf / balanceHuf) : 0
+  const gainFraction = computeGainFraction(balanceHuf, costBasisHuf)
   const taxHuf = grossHuf * gainFraction * PERSONAL_INCOME_TAX_RATE
   const costBasisPortionHuf = grossHuf * (1 - gainFraction)
   return {
@@ -99,7 +107,7 @@ export function withdrawFromTbsz(
 ): WithdrawalResult {
   const grossHuf = Math.min(amountHuf, balanceHuf)
   const isExempt = yearsBetween(openedDate, currentDate) >= TBSZ_EXEMPT_AFTER_YEARS
-  const gainFraction = balanceHuf > 0 ? Math.max(0, 1 - costBasisHuf / balanceHuf) : 0
+  const gainFraction = computeGainFraction(balanceHuf, costBasisHuf)
   const taxHuf = isExempt ? 0 : grossHuf * gainFraction * PERSONAL_INCOME_TAX_RATE
   const costBasisPortionHuf = grossHuf * (1 - gainFraction)
   return {

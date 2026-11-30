@@ -502,15 +502,77 @@ button:disabled {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
-.company-property-buy-form {
+.company-property-buy-form,
+.company-loans,
+.company-investments {
   border: 1px dashed #cbd5e1;
   border-radius: 10px;
   padding: 12px 14px;
 }
 
+.company-loans,
+.company-investments {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.company-loans ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.new-loan {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.employee-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.employee-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #f9fafb;
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+.employee-list button {
+  background: #dc2626;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.employee-list button:hover {
+  background: #b91c1c;
+}
+
 .company-property-buy-form label,
 .holding-transfer label,
-.investment-account label {
+.investment-account label,
+.company-loans label,
+.company-investments label {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -522,7 +584,9 @@ button:disabled {
 .company-property-buy-form input[type='number'],
 .company-property-buy-form select,
 .holding-transfer input[type='number'],
-.investment-account input[type='number'] {
+.investment-account input[type='number'],
+.company-loans input[type='number'],
+.company-investments input[type='number'] {
   padding: 8px 10px;
   border: 1px solid #d1d5db;
   border-radius: 8px;
@@ -531,7 +595,9 @@ button:disabled {
 
 .company-property-buy-form button,
 .holding-transfer button,
-.investment-account button {
+.investment-account button,
+.new-loan button,
+.company-investments button {
   align-self: flex-start;
   background: #2563eb;
   color: white;
@@ -545,7 +611,9 @@ button:disabled {
 
 .company-property-buy-form button:hover,
 .holding-transfer button:hover,
-.investment-account button:hover {
+.investment-account button:hover,
+.new-loan button:hover,
+.company-investments button:hover {
   background: #1d4ed8;
 }
 

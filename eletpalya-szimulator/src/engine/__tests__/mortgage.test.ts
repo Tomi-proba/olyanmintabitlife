@@ -4,6 +4,8 @@ import {
   advanceLoanMonth,
   calculateMonthlyPayment,
   checkMortgageEligibility,
+  createCompanyLoan,
+  createGeneralCompanyLoan,
   createMortgage,
   jtmLimitRatio,
   maxPrincipalForPayment,
@@ -67,6 +69,32 @@ describe('createMortgage', () => {
     const otthonStart = createMortgage('l2', 'p1', 20_000_000, true)
     expect(otthonStart.annualRate).toBeLessThan(normal.annualRate)
     expect(otthonStart.monthlyPaymentHuf).toBeLessThan(normal.monthlyPaymentHuf)
+  })
+
+  it('tags the loan as personally owned', () => {
+    expect(createMortgage('l1', 'p1', 20_000_000, false).ownerType).toBe('personal')
+  })
+})
+
+describe('createCompanyLoan', () => {
+  it('defaults to a company-owned loan, but can be tagged as holding-owned', () => {
+    expect(createCompanyLoan('l1', 'p1', 10_000_000, false).ownerType).toBe('company')
+    expect(createCompanyLoan('l1', 'p1', 10_000_000, false, 0.08, 'holding').ownerType).toBe('holding')
+  })
+})
+
+describe('createGeneralCompanyLoan', () => {
+  it('has no property attached and is tagged as a company loan', () => {
+    const loan = createGeneralCompanyLoan('l1', 10_000_000)
+    expect(loan.propertyId).toBeUndefined()
+    expect(loan.ownerType).toBe('company')
+    expect(loan.principalRemainingHuf).toBe(10_000_000)
+  })
+
+  it('amortizes like any other loan', () => {
+    const loan = createGeneralCompanyLoan('l1', 10_000_000, 0.08)
+    const result = advanceLoanMonth(loan)
+    expect(result.loan?.principalRemainingHuf).toBeLessThan(10_000_000)
   })
 })
 

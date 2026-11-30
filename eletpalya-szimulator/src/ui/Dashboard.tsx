@@ -37,6 +37,9 @@ export function Dashboard({ state, onStateChange }: Props) {
     hourlyRateHufByDepartment: {},
     dividendWithdrawalHuf: 0,
     transferToHoldingHuf: 0,
+    marketingBudgetHufByDepartment: {},
+    etfContributionHuf: 0,
+    bondContributionHuf: 0,
   })
 
   const [holdingDecisions, setHoldingDecisions] = useState<HoldingDecisions>({
@@ -65,6 +68,11 @@ export function Dashboard({ state, onStateChange }: Props) {
             >,
             dividendWithdrawalHuf: companyDecisions.dividendWithdrawalHuf,
             transferToHoldingHuf: companyDecisions.transferToHoldingHuf,
+            marketingBudgetHufByDepartment: companyDecisions.marketingBudgetHufByDepartment as Partial<
+              Record<string, number>
+            >,
+            etfContributionHuf: companyDecisions.etfContributionHuf,
+            bondContributionHuf: companyDecisions.bondContributionHuf,
           }
         : undefined,
       holding: state.holding ? { dividendWithdrawalHuf: holdingDecisions.dividendWithdrawalHuf } : undefined,

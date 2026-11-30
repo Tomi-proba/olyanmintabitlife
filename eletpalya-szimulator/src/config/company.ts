@@ -64,3 +64,15 @@ export const COMPANY_LOAN_TERM_YEARS = 15
 // ASSUMPTION: a "20-30%+ önerő" sáv középértéke, önerő-oldalról korlátozva
 // a hitelösszeget a DSCR-korláton felül is.
 export const COMPANY_PROPERTY_MIN_EQUITY_RATIO = 0.25
+
+// ASSUMPTION: fedezetlen, általános forgóeszközhitel (nem ingatlanhoz
+// kötött) - egy terméknyi felső korlát és futamidő; a kamat a mindenkori
+// céges hitelkamatot követi (ugyanaz, mint a céges ingatlanhitelnél).
+export const GENERAL_COMPANY_LOAN_MAX_HUF = 20_000_000
+export const GENERAL_COMPANY_LOAN_TERM_YEARS = 5
+
+// ASSUMPTION: marketing/hírnév-befektetés - pénzért vásárolt hírnévnövekedés
+// egy részlegnek, havi felső korláttal (csökkenő hozadék), az organikus
+// hírnév-drift (lásd advanceDepartment) mellett.
+export const MARKETING_HUF_PER_REPUTATION_POINT = 20_000
+export const MAX_MONTHLY_MARKETING_REPUTATION_BOOST = 8
