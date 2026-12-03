@@ -162,6 +162,10 @@ export type GameState = {
   health: HealthState
   sideGig?: SideGigState
   casinoPlaysCount: number
+  // Havi szülői támogatás - csak addig jár, amíg monthsUntilGraduation > 0
+  // (tanulóként), utána automatikusan megszűnik. A start képernyőn
+  // állítható be, utána fix összeg (nincs inflációval indexálva).
+  parentalSupportHuf: number
   trade?: TradeState
   company?: CompanyState
   holding?: HoldingState
@@ -250,6 +254,9 @@ export type NewGameInputs = {
   salesLevel?: number
   managementLevel?: number
   programmingLevel?: number
+  // Havi szülői támogatás (Ft) - csak a tanulmányok alatt jár, lásd
+  // GameState.parentalSupportHuf.
+  parentalSupportHuf?: number
 }
 
 function clampSkillLevel(level: number | undefined): number {
@@ -290,6 +297,7 @@ export function initialState(inputs: NewGameInputs): GameState {
     lifestyle: { hasCar: inputs.hasCar ?? false, gymMembership: inputs.hasGymMembership ?? false },
     health: { fitnessLevel: FITNESS_INITIAL },
     casinoPlaysCount: 0,
+    parentalSupportHuf: Math.max(0, inputs.parentalSupportHuf ?? 0),
     monthsUntilGraduation: Math.max(0, inputs.monthsUntilGraduation ?? 24),
     dividendSzochoPaidThisYearHuf: 0,
     properties: [],

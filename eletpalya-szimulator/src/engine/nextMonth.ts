@@ -301,6 +301,11 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     ? SIDE_GIGS[state.sideGig.type].netHourlyRateHuf * state.sideGig.hoursPerWeek * WEEKS_PER_MONTH
     : 0
 
+  // Szülői támogatás: csak addig jár, amíg még tanul - utána a szülők
+  // részéről reálisan megszűnik, a diplomás/szakmai jövedelem veszi át a
+  // helyét.
+  const parentalSupportIncomeHuf = state.monthsUntilGraduation > 0 ? state.parentalSupportHuf : 0
+
   // --- Időkeret/energia/kapcsolatok ---
   const totalCommittedHours = computeMonthlyCommittedHours({
     isStudying: state.monthsUntilGraduation > 0,
@@ -316,7 +321,8 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
   const relationship = relationshipResult.next
   const childrenMonthlyCostHuf = (relationship?.childrenCount ?? 0) * CHILD_MONTHLY_COST_HUF
 
-  const activeIncomeThisMonthHuf = career.netMonthlyIncomeHuf + tradeIncomeHuf + saasNetIncomeHuf + sideGigIncomeHuf
+  const activeIncomeThisMonthHuf =
+    career.netMonthlyIncomeHuf + tradeIncomeHuf + saasNetIncomeHuf + sideGigIncomeHuf + parentalSupportIncomeHuf
   const energy = wellbeing.energy
 
   // Egészség: edzőterem havi díja + fittségi szint alakulása (edzőteremmel

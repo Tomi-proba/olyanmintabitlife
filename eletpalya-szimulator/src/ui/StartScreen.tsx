@@ -11,6 +11,7 @@ export function StartScreen({ onStart }: Props) {
   const [weeklyHours, setWeeklyHours] = useState('20')
   const [savings, setSavings] = useState('0')
   const [monthsUntilGraduation, setMonthsUntilGraduation] = useState('24')
+  const [parentalSupport, setParentalSupport] = useState('0')
 
   const [hasDrivingLicense, setHasDrivingLicense] = useState(false)
   const [hasCar, setHasCar] = useState(false)
@@ -27,6 +28,7 @@ export function StartScreen({ onStart }: Props) {
       weeklyHours: Number(weeklyHours) || 0,
       startingSavingsHuf: Number(savings) || 0,
       monthsUntilGraduation: Number(monthsUntilGraduation) || 0,
+      parentalSupportHuf: Number(parentalSupport) || 0,
       hasDrivingLicense,
       hasCar,
       hasGymMembership,
@@ -84,6 +86,16 @@ export function StartScreen({ onStart }: Props) {
             max={48}
             value={monthsUntilGraduation}
             onChange={(e) => setMonthsUntilGraduation(e.target.value)}
+          />
+        </label>
+        <label>
+          Szülői támogatás (Ft/hó, csak a tanulmányok alatt jár)
+          <input
+            type="number"
+            min={0}
+            step={5000}
+            value={parentalSupport}
+            onChange={(e) => setParentalSupport(e.target.value)}
           />
         </label>
         <fieldset className="existing-traits">

@@ -443,6 +443,11 @@ halad; az állapota:
 - A kaszinó és a spekulatív befektetés player-kezdeményezett
   cselekvésként bármikor, korlátlanul ismételhető ugyanazon hónapban
   is — nincs havi limit vagy "lehiggadási" várakozási idő.
+- A szülői támogatás a start képernyőn megadott, fix havi összeg - nem
+  inflálódik, és automatikusan megszűnik, amint a hallgatói állapot véget
+  ér (`monthsUntilGraduation` eléri a 0-t); nincs mód rá, hogy a
+  tanulmányok után is kérjünk/kapjunk tőle, vagy hogy menet közben
+  manuálisan lemondjunk róla korábban.
 - A "barát felajánl közös céget" esemény nem modellez valódi
   tulajdonrész-megosztást (a `CompanyState`-nek nincs ownership-mezője)
   - a hatás helyette egy egyszerű, de valós közelítés: a cég induló

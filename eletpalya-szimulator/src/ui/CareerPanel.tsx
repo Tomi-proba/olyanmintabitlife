@@ -63,6 +63,12 @@ export function CareerPanel({ state, onStateChange }: Props) {
         <div className="career-panel">
           <h3>Diplomás karrier</h3>
           <p>Még {monthsUntilGraduation} hónap van hátra a BGE diplomáig.</p>
+          {state.parentalSupportHuf > 0 && (
+            <p className="hint-text">
+              Szülői támogatás: {formatHuf(state.parentalSupportHuf)}/hó - a diplomáig jár, utána
+              automatikusan megszűnik.
+            </p>
+          )}
           {sideGigSection}
         </div>
       )
