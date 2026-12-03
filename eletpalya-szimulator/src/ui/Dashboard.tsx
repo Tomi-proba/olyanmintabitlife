@@ -7,14 +7,18 @@ import { CareerPanel } from './CareerPanel'
 import { CompanyPanel, type CompanyDecisions } from './CompanyPanel'
 import { EventCard } from './EventCard'
 import { FeedPanel } from './FeedPanel'
+import { HealthPanel } from './HealthPanel'
 import { HoldingPanel, type HoldingDecisions } from './HoldingPanel'
 import { InvestmentsPanel, type InvestmentDecisions } from './InvestmentsPanel'
 import { LifeSummaryPanel } from './LifeSummaryPanel'
+import { LifestylePanel } from './LifestylePanel'
+import { MoneyPanel } from './MoneyPanel'
 import { NetWorthChart } from './NetWorthChart'
 import { PropertiesPanel, type PropertyDecisions } from './PropertiesPanel'
 import { RelationshipPanel } from './RelationshipPanel'
 import { SaasPanel, type SaasDecisions } from './SaasPanel'
 import { SaveLoadPanel } from './SaveLoadPanel'
+import { SkillsPanel } from './SkillsPanel'
 import { TradePanel } from './TradePanel'
 import { formatDate, formatHuf } from './formatters'
 
@@ -229,6 +233,14 @@ export function Dashboard({ state, onStateChange }: Props) {
       )}
 
       <CareerPanel state={state} onStateChange={onStateChange} />
+
+      <SkillsPanel state={state} onStateChange={onStateChange} />
+
+      <LifestylePanel state={state} onStateChange={onStateChange} />
+
+      <HealthPanel state={state} onStateChange={onStateChange} />
+
+      <MoneyPanel state={state} onStateChange={onStateChange} />
 
       <SaasPanel
         state={state}

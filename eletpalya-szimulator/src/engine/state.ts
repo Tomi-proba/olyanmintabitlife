@@ -4,9 +4,12 @@ import {
   SIMULATION_START_YEAR,
   STARTING_RENT_HUF,
 } from '../config/economy'
+import { FITNESS_INITIAL } from '../config/health'
+import type { HousingMode } from '../config/housing'
 import { STOCK_INDEX_INITIAL } from '../config/investments'
 import { INFLATION_LONG_RUN_AVERAGE, MORTGAGE_RATE_LONG_RUN_AVERAGE } from '../config/macro'
 import type { DistrictId } from '../config/realEstate'
+import type { SideGigType } from '../config/sidegigs'
 import type { CorporateCareerState } from './career'
 import type { CompanyState, HoldingState } from './company'
 import type { MacroRates } from './macro'
@@ -110,6 +113,35 @@ export type ScheduledEffect = {
   dueDate: GameDate
 }
 
+// --- Lakhatás, készségek, életmód, egészség, mellékállás (3. fázis) ---
+
+export type HousingState = {
+  mode: HousingMode
+}
+
+export type Skills = {
+  drivingLicense: boolean
+  languageLevel: number // 0-5
+  salesLevel: number // 0-5
+  managementLevel: number // 0-5
+  programmingLevel: number // 0-5
+}
+
+export type LifestyleState = {
+  hasCar: boolean
+  carFinancing?: 'loan' | 'lease'
+  gymMembership: boolean
+}
+
+export type HealthState = {
+  fitnessLevel: number // 0-100
+}
+
+export type SideGigState = {
+  type: SideGigType
+  hoursPerWeek: number
+}
+
 export type GameState = {
   seed: number
   rngState: number
@@ -119,6 +151,16 @@ export type GameState = {
   finances: Finances
   career: CareerState
   livingCostHuf: number
+  // A rent-alapú lakhatási módok (nem a saját lakás) inflációval együtt
+  // mozgó, "egyedül albérletben" referenciaértéke - a tényleges
+  // livingCostHuf ennek egy hányada, lásd config/housing.ts.
+  baseRentHuf: number
+  housing: HousingState
+  skills: Skills
+  lifestyle: LifestyleState
+  health: HealthState
+  sideGig?: SideGigState
+  casinoPlaysCount: number
   trade?: TradeState
   company?: CompanyState
   holding?: HoldingState
@@ -220,6 +262,12 @@ export function initialState(inputs: NewGameInputs): GameState {
       weeklyHours: inputs.weeklyHours,
     },
     livingCostHuf: STARTING_RENT_HUF,
+    baseRentHuf: STARTING_RENT_HUF,
+    housing: { mode: 'alberlet_egyedul' },
+    skills: { drivingLicense: false, languageLevel: 0, salesLevel: 0, managementLevel: 0, programmingLevel: 0 },
+    lifestyle: { hasCar: false, gymMembership: false },
+    health: { fitnessLevel: FITNESS_INITIAL },
+    casinoPlaysCount: 0,
     monthsUntilGraduation: Math.max(0, inputs.monthsUntilGraduation ?? 24),
     dividendSzochoPaidThisYearHuf: 0,
     properties: [],

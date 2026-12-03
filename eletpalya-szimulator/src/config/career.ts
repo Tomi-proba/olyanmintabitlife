@@ -66,3 +66,14 @@ export const LAYOFF_LOW_PERFORMANCE_MULTIPLIER = 6
 // állás nélkül marad a játékos a váltás hónapjában.
 export const JOB_SWITCH_RAISE_RANGE: [number, number] = [0.05, 0.25]
 export const JOB_SWITCH_UNEMPLOYMENT_CHANCE = 0.08
+
+// --- Fizetésemelés kérése (a játékos aktívan kezdeményezi, nem esemény) ---
+// ASSUMPTION: a siker esélye a teljesítménypontszámmal arányos, max.
+// esély teljesítménynél; energiaköltség, hogy ne lehessen spam-elni.
+export const REQUEST_RAISE_ENERGY_COST = 5
+export const REQUEST_RAISE_MAX_SUCCESS_CHANCE = 0.6
+export const REQUEST_RAISE_RAISE_RATIO = 0.08
+
+// --- Túlóra (a játékos aktívan kezdeményezi) ---
+export const OVERTIME_BONUS_HUF = 80_000
+export const OVERTIME_ENERGY_COST = 8

@@ -7,6 +7,8 @@ import {
   COMPANY_LOAN_TERM_YEARS,
   COMPANY_PROPERTY_MIN_EQUITY_RATIO,
   GENERAL_COMPANY_LOAN_MAX_HUF,
+  MARKETING_HUF_PER_REPUTATION_POINT,
+  MAX_MONTHLY_MARKETING_REPUTATION_BOOST,
   MIN_FOUNDING_CAPITAL_HUF,
   PROCESS_INVESTMENT_COST_HUF,
 } from '../config/company'
@@ -16,13 +18,67 @@ import {
   SZECHENYI_MAX_PLUS_MAX_YEARS,
   SZECHENYI_MAX_PLUS_RATE,
 } from '../config/economy'
+import {
+  BIG_ORDER_BONUS_RANGE_HUF,
+  BIG_ORDER_REPUTATION_THRESHOLD,
+  SPECULATIVE_INVESTMENT_WIN_CHANCE,
+  SPECULATIVE_INVESTMENT_WIN_MULTIPLIER,
+} from '../config/events'
+import {
+  CASINO_ADDICTION_CHANCE_PER_PLAY_AFTER_THRESHOLD,
+  CASINO_ADDICTION_FLAG,
+  CASINO_ADDICTION_RISK_THRESHOLD_PLAYS,
+  CASINO_MAX_BET_HUF,
+  CASINO_MIN_BET_HUF,
+  CASINO_PAYOUT_MULTIPLIER,
+  CASINO_WIN_CHANCE,
+} from '../config/casino'
+import {
+  DOCTOR_CHECKUP_COST_HUF,
+  DOCTOR_CHECKUP_FITNESS_GAIN,
+  EXERCISE_ACTION_ENERGY_COST,
+  EXERCISE_ACTION_FITNESS_GAIN,
+} from '../config/health'
+import { HOUSING_COST_RATIO, type HousingMode } from '../config/housing'
 import { TBSZ_EXEMPT_AFTER_YEARS } from '../config/investments'
+import {
+  CAR_LOAN_ANNUAL_RATE,
+  CAR_LOAN_TERM_YEARS,
+  CAR_PURCHASE_PRICE_HUF,
+  CLOTHES_SHOPPING_COST_HUF,
+  CLOTHES_SHOPPING_RELATIONSHIP_GAIN,
+  HOBBY_OUTING_COST_HUF,
+  HOBBY_OUTING_ENERGY_GAIN,
+  HOBBY_OUTING_RELATIONSHIP_GAIN,
+  PHONE_UPGRADE_COST_HUF,
+  PHONE_UPGRADE_RELATIONSHIP_GAIN,
+  TRAVEL_TRIP_COST_HUF,
+  TRAVEL_TRIP_ENERGY_GAIN,
+  TRAVEL_TRIP_RELATIONSHIP_GAIN,
+} from '../config/lifestyle'
+import { PERSONAL_LOAN_ANNUAL_RATE, PERSONAL_LOAN_MAX_HUF, PERSONAL_LOAN_TERM_YEARS } from '../config/personalLoan'
 import {
   MORTGAGE_TERM_YEARS,
   OTTHON_START_MAX_PROPERTY_VALUE_HUF,
   OWN_HOME_UTILITIES_MONTHLY_HUF,
   type DistrictId,
 } from '../config/realEstate'
+import { SIDE_GIGS, type SideGigType } from '../config/sidegigs'
+import {
+  DRIVING_LICENSE_COST_HUF,
+  LANGUAGE_STUDY_COST_HUF,
+  MANAGEMENT_STUDY_COST_HUF,
+  MAX_SKILL_LEVEL,
+  PROGRAMMING_STUDY_COST_HUF,
+  SALES_STUDY_COST_HUF,
+} from '../config/skills'
+import {
+  OVERTIME_BONUS_HUF,
+  OVERTIME_ENERGY_COST,
+  REQUEST_RAISE_ENERGY_COST,
+  REQUEST_RAISE_MAX_SUCCESS_CHANCE,
+  REQUEST_RAISE_RAISE_RATIO,
+} from '../config/career'
 import { TRADES, type TradeType } from '../config/trades'
 import { careerStateToCareerLike, startCorporateCareer, switchJob } from './career'
 import {
@@ -34,6 +90,7 @@ import {
   investInProcesses,
   startRecruiting,
 } from './company'
+import { setEventFlag } from './eventEngine'
 import { computeGainFraction, withdrawFromEtf, withdrawFromTbsz } from './investments'
 import {
   canHaveChild,
@@ -49,6 +106,7 @@ import {
   createCompanyLoan,
   createGeneralCompanyLoan,
   createMortgage,
+  createPersonalLoan,
   maxCompanyLoanByDscr,
   maxPrincipalForPayment,
   prepayLoan,
@@ -64,7 +122,7 @@ import {
 import { saasSaleValueHuf, startSaas, type SaasLaunchedState } from './saas'
 import { calculateCorporateTax, type CorporateTaxRegime } from './tax'
 import { canBecomeSoleTrader, startSoleTrader, startTradeTraining, type TrainingFormat } from './trade'
-import { createRng } from './rng'
+import { createRng, rngChance, rngRange } from './rng'
 import type { GameState } from './state'
 
 let nextPropertyId = 1
@@ -301,6 +359,7 @@ export function buyPropertyAction(
     loans,
     hasUsedOtthonStart: state.hasUsedOtthonStart || financedWithOtthonStart,
     livingCostHuf: isRental ? state.livingCostHuf : OWN_HOME_UTILITIES_MONTHLY_HUF,
+    housing: isRental ? state.housing : { mode: 'sajat_lakas' },
   }
 }
 
@@ -323,6 +382,10 @@ export function sellPropertyAction(state: GameState, propertyId: string): GameSt
     properties: state.properties.filter((p) => p.id !== propertyId),
     loans: state.loans.filter((l) => l.id !== property.loanId),
     livingCostHuf: wasOwnHome ? equivalentRentHuf : state.livingCostHuf,
+    // Eladtad a saját otthonodat - vissza kell térned egy bérleti módba;
+    // az egyenértékű bérleti díj lesz az új "egyedül albérletben" alap.
+    housing: wasOwnHome ? { mode: 'alberlet_egyedul' } : state.housing,
+    baseRentHuf: wasOwnHome ? equivalentRentHuf : state.baseRentHuf,
   }
 }
 
@@ -568,5 +631,283 @@ export function haveChildAction(state: GameState): GameState {
     ...state,
     relationship: result.next,
     finances: { ...state.finances, cash: state.finances.cash - result.netOneTimeCostHuf },
+  }
+}
+
+// --- Lakhatás ---
+
+export function changeHousingAction(state: GameState, mode: Exclude<HousingMode, 'sajat_lakas'>): GameState {
+  if (mode === 'kollegium' && state.monthsUntilGraduation <= 0) return state
+  return {
+    ...state,
+    housing: { mode },
+    livingCostHuf: state.baseRentHuf * HOUSING_COST_RATIO[mode],
+  }
+}
+
+// --- Munka: fizetésemelés, felmondás, túlóra, mellékállás ---
+
+export function requestRaiseAction(state: GameState): GameState {
+  if (!state.corporateCareer || state.corporateCareer.isUnemployed) return state
+  if (state.player.energy < REQUEST_RAISE_ENERGY_COST) return state
+  const rng = createRng(state.rngState)
+  const successChance = (state.corporateCareer.performanceScore / 100) * REQUEST_RAISE_MAX_SUCCESS_CHANCE
+  const player = { ...state.player, energy: Math.max(0, state.player.energy - REQUEST_RAISE_ENERGY_COST) }
+  if (!rngChance(rng, successChance)) {
+    return { ...state, rngState: rng.getState(), player }
+  }
+  const grossWageHuf = Math.round(state.corporateCareer.grossWageHuf * (1 + REQUEST_RAISE_RAISE_RATIO))
+  const corporateCareer = { ...state.corporateCareer, grossWageHuf }
+  return {
+    ...state,
+    rngState: rng.getState(),
+    player,
+    corporateCareer,
+    career: careerStateToCareerLike(corporateCareer, state.age),
+  }
+}
+
+export function quitCorporateCareerAction(state: GameState): GameState {
+  if (!state.corporateCareer || state.corporateCareer.isUnemployed) return state
+  const corporateCareer = { ...state.corporateCareer, isUnemployed: true, unemploymentMonthsRemaining: 2, monthsAtLevel: 0 }
+  return { ...state, corporateCareer, career: careerStateToCareerLike(corporateCareer, state.age) }
+}
+
+export function workOvertimeAction(state: GameState): GameState {
+  return {
+    ...state,
+    finances: { ...state.finances, cash: state.finances.cash + OVERTIME_BONUS_HUF },
+    player: { ...state.player, energy: Math.max(0, state.player.energy - OVERTIME_ENERGY_COST) },
+  }
+}
+
+export function startSideGigAction(state: GameState, type: SideGigType, hoursPerWeek: number): GameState {
+  const def = SIDE_GIGS[type]
+  if (def.requiresDrivingLicense && !state.skills.drivingLicense) return state
+  const clampedHoursPerWeek = Math.max(0, Math.min(hoursPerWeek, def.maxWeeklyHours))
+  return { ...state, sideGig: { type, hoursPerWeek: clampedHoursPerWeek } }
+}
+
+export function stopSideGigAction(state: GameState): GameState {
+  return { ...state, sideGig: undefined }
+}
+
+// --- Készségek ---
+
+export function obtainDrivingLicenseAction(state: GameState): GameState {
+  if (state.skills.drivingLicense || state.finances.cash < DRIVING_LICENSE_COST_HUF) return state
+  return {
+    ...state,
+    finances: { ...state.finances, cash: state.finances.cash - DRIVING_LICENSE_COST_HUF },
+    skills: { ...state.skills, drivingLicense: true },
+  }
+}
+
+function studySkillAction(
+  state: GameState,
+  skillKey: 'languageLevel' | 'salesLevel' | 'managementLevel' | 'programmingLevel',
+  costHuf: number,
+): GameState {
+  const currentLevel = state.skills[skillKey]
+  if (currentLevel >= MAX_SKILL_LEVEL || state.finances.cash < costHuf) return state
+  return {
+    ...state,
+    finances: { ...state.finances, cash: state.finances.cash - costHuf },
+    skills: { ...state.skills, [skillKey]: currentLevel + 1 },
+  }
+}
+
+export function studyLanguageAction(state: GameState): GameState {
+  return studySkillAction(state, 'languageLevel', LANGUAGE_STUDY_COST_HUF)
+}
+
+export function studySalesAction(state: GameState): GameState {
+  return studySkillAction(state, 'salesLevel', SALES_STUDY_COST_HUF)
+}
+
+export function studyManagementAction(state: GameState): GameState {
+  return studySkillAction(state, 'managementLevel', MANAGEMENT_STUDY_COST_HUF)
+}
+
+export function studyProgrammingAction(state: GameState): GameState {
+  return studySkillAction(state, 'programmingLevel', PROGRAMMING_STUDY_COST_HUF)
+}
+
+// --- Életmód ---
+
+export type CarFinancing = 'cash' | 'loan' | 'lease'
+
+export function buyCarAction(state: GameState, financing: CarFinancing): GameState {
+  if (state.lifestyle.hasCar) return state
+  if (financing === 'cash') {
+    if (state.finances.cash < CAR_PURCHASE_PRICE_HUF) return state
+    return {
+      ...state,
+      finances: { ...state.finances, cash: state.finances.cash - CAR_PURCHASE_PRICE_HUF },
+      lifestyle: { ...state.lifestyle, hasCar: true, carFinancing: undefined },
+    }
+  }
+  if (financing === 'loan') {
+    const loan = createPersonalLoan(`loan-${nextLoanId++}`, CAR_PURCHASE_PRICE_HUF, CAR_LOAN_ANNUAL_RATE, CAR_LOAN_TERM_YEARS)
+    return {
+      ...state,
+      loans: [...state.loans, loan],
+      lifestyle: { ...state.lifestyle, hasCar: true, carFinancing: 'loan' },
+    }
+  }
+  return { ...state, lifestyle: { ...state.lifestyle, hasCar: true, carFinancing: 'lease' } }
+}
+
+// ASSUMPTION: egyszerűsítés - az eladás nem térít vissza maradványértéket,
+// és nem fizeti vissza automatikusan a még fennálló autóhitelt (azt a
+// hiteleknél megszokott módon külön elő lehet törleszteni).
+export function sellCarAction(state: GameState): GameState {
+  if (!state.lifestyle.hasCar) return state
+  return { ...state, lifestyle: { ...state.lifestyle, hasCar: false, carFinancing: undefined } }
+}
+
+export function toggleGymMembershipAction(state: GameState): GameState {
+  return { ...state, lifestyle: { ...state.lifestyle, gymMembership: !state.lifestyle.gymMembership } }
+}
+
+export function buyPhoneAction(state: GameState): GameState {
+  if (state.finances.cash < PHONE_UPGRADE_COST_HUF) return state
+  return {
+    ...state,
+    finances: { ...state.finances, cash: state.finances.cash - PHONE_UPGRADE_COST_HUF },
+    player: { ...state.player, relationship: Math.min(100, state.player.relationship + PHONE_UPGRADE_RELATIONSHIP_GAIN) },
+  }
+}
+
+export function buyClothesAction(state: GameState): GameState {
+  if (state.finances.cash < CLOTHES_SHOPPING_COST_HUF) return state
+  return {
+    ...state,
+    finances: { ...state.finances, cash: state.finances.cash - CLOTHES_SHOPPING_COST_HUF },
+    player: { ...state.player, relationship: Math.min(100, state.player.relationship + CLOTHES_SHOPPING_RELATIONSHIP_GAIN) },
+  }
+}
+
+export function hobbyOutingAction(state: GameState): GameState {
+  if (state.finances.cash < HOBBY_OUTING_COST_HUF) return state
+  return {
+    ...state,
+    finances: { ...state.finances, cash: state.finances.cash - HOBBY_OUTING_COST_HUF },
+    player: {
+      energy: Math.min(100, state.player.energy + HOBBY_OUTING_ENERGY_GAIN),
+      relationship: Math.min(100, state.player.relationship + HOBBY_OUTING_RELATIONSHIP_GAIN),
+    },
+  }
+}
+
+export function travelTripAction(state: GameState): GameState {
+  if (state.finances.cash < TRAVEL_TRIP_COST_HUF) return state
+  return {
+    ...state,
+    finances: { ...state.finances, cash: state.finances.cash - TRAVEL_TRIP_COST_HUF },
+    player: {
+      energy: Math.min(100, state.player.energy + TRAVEL_TRIP_ENERGY_GAIN),
+      relationship: Math.min(100, state.player.relationship + TRAVEL_TRIP_RELATIONSHIP_GAIN),
+    },
+  }
+}
+
+// --- Egészség ---
+
+export function exerciseAction(state: GameState): GameState {
+  if (state.player.energy < EXERCISE_ACTION_ENERGY_COST) return state
+  return {
+    ...state,
+    player: { ...state.player, energy: state.player.energy - EXERCISE_ACTION_ENERGY_COST },
+    health: { fitnessLevel: Math.min(100, state.health.fitnessLevel + EXERCISE_ACTION_FITNESS_GAIN) },
+  }
+}
+
+export function doctorCheckupAction(state: GameState): GameState {
+  if (state.finances.cash < DOCTOR_CHECKUP_COST_HUF) return state
+  return {
+    ...state,
+    finances: { ...state.finances, cash: state.finances.cash - DOCTOR_CHECKUP_COST_HUF },
+    health: { fitnessLevel: Math.min(100, state.health.fitnessLevel + DOCTOR_CHECKUP_FITNESS_GAIN) },
+  }
+}
+
+// --- Pénz: személyi hitel, spekulatív befektetés, kaszinó ---
+
+export function takePersonalLoanAction(state: GameState, amountHuf: number): GameState {
+  const principalHuf = Math.min(Math.max(0, amountHuf), PERSONAL_LOAN_MAX_HUF)
+  if (principalHuf < 1_000) return state
+  const loan = createPersonalLoan(`loan-${nextLoanId++}`, principalHuf, PERSONAL_LOAN_ANNUAL_RATE, PERSONAL_LOAN_TERM_YEARS)
+  return {
+    ...state,
+    finances: { ...state.finances, cash: state.finances.cash + principalHuf },
+    loans: [...state.loans, loan],
+  }
+}
+
+// A content/events/penz.ts-beli spekulatív ajánlat player-kezdeményezett
+// megfelelője - ugyanazokkal a paraméterekkel, bármikor, nem csak amikor
+// véletlenül felkínálja egy esemény.
+export function speculativeInvestAction(state: GameState, amountHuf: number): GameState {
+  const betHuf = Math.min(Math.max(0, amountHuf), state.finances.cash)
+  if (betHuf < 1_000) return state
+  const rng = createRng(state.rngState)
+  const cashAfterBet = state.finances.cash - betHuf
+  if (rngChance(rng, SPECULATIVE_INVESTMENT_WIN_CHANCE)) {
+    const payoutHuf = betHuf * SPECULATIVE_INVESTMENT_WIN_MULTIPLIER
+    return { ...state, rngState: rng.getState(), finances: { ...state.finances, cash: cashAfterBet + payoutHuf } }
+  }
+  return { ...state, rngState: rng.getState(), finances: { ...state.finances, cash: cashAfterBet } }
+}
+
+// Egyetlen, egyszerű rulett-szerű kaszinójáték - lásd config/casino.ts.
+export function playCasinoAction(state: GameState, betHuf: number): GameState {
+  const bet = Math.min(betHuf, CASINO_MAX_BET_HUF)
+  if (bet < CASINO_MIN_BET_HUF || bet > state.finances.cash) return state
+  const rng = createRng(state.rngState)
+  const won = rngChance(rng, CASINO_WIN_CHANCE)
+  const cashAfter = won ? state.finances.cash - bet + bet * CASINO_PAYOUT_MULTIPLIER : state.finances.cash - bet
+  const casinoPlaysCount = state.casinoPlaysCount + 1
+  let next: GameState = {
+    ...state,
+    rngState: rng.getState(),
+    finances: { ...state.finances, cash: cashAfter },
+    casinoPlaysCount,
+  }
+  if (
+    casinoPlaysCount > CASINO_ADDICTION_RISK_THRESHOLD_PLAYS &&
+    !next.eventFlags.includes(CASINO_ADDICTION_FLAG) &&
+    rngChance(rng, CASINO_ADDICTION_CHANCE_PER_PLAY_AFTER_THRESHOLD)
+  ) {
+    next = { ...setEventFlag(next, CASINO_ADDICTION_FLAG), rngState: rng.getState() }
+  }
+  return next
+}
+
+// --- Vállalkozás: ajánlatadás nagy munkára, márkaépítés (egyéni vállalkozó) ---
+
+export function bidForContractAction(state: GameState): GameState {
+  if (state.trade?.stage !== 'vallalkozo' || state.trade.reputationScore < BIG_ORDER_REPUTATION_THRESHOLD) return state
+  const rng = createRng(state.rngState)
+  if (!rngChance(rng, 0.5)) {
+    return { ...state, rngState: rng.getState() }
+  }
+  const bonusHuf = rngRange(rng, BIG_ORDER_BONUS_RANGE_HUF[0], BIG_ORDER_BONUS_RANGE_HUF[1])
+  return {
+    ...state,
+    rngState: rng.getState(),
+    finances: { ...state.finances, cash: state.finances.cash + bonusHuf },
+  }
+}
+
+export function soleTraderMarketingAction(state: GameState, amountHuf: number): GameState {
+  if (state.trade?.stage !== 'vallalkozo') return state
+  const spendHuf = Math.min(Math.max(0, amountHuf), state.finances.cash)
+  if (spendHuf < 1_000) return state
+  const boost = Math.min(MAX_MONTHLY_MARKETING_REPUTATION_BOOST * 3, spendHuf / MARKETING_HUF_PER_REPUTATION_POINT)
+  return {
+    ...state,
+    finances: { ...state.finances, cash: state.finances.cash - spendHuf },
+    trade: { ...state.trade, reputationScore: Math.min(100, state.trade.reputationScore + boost) },
   }
 }

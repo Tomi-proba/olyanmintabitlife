@@ -1,5 +1,22 @@
 import { GOVERNMENT_BOND_ANNUAL_RATE, MAX_AGE, RETIREMENT_AGE } from '../config/economy'
 import { CHILD_MONTHLY_COST_HUF } from '../config/family'
+import { FITNESS_MONTHLY_DECAY } from '../config/health'
+import { HOUSING_COST_RATIO } from '../config/housing'
+import {
+  CAR_LEASE_MONTHLY_HUF,
+  CAR_MAINTENANCE_MONTHLY_HUF,
+  CAR_TRADE_INCOME_BONUS_RATIO,
+  GYM_MONTHLY_COST_HUF,
+  GYM_MONTHLY_FITNESS_GAIN,
+} from '../config/lifestyle'
+import {
+  LANGUAGE_CAREER_WAGE_BONUS_PER_LEVEL,
+  MANAGEMENT_OWNER_HOURS_REDUCTION_PER_LEVEL,
+  PROGRAMMING_SAAS_INCOME_BONUS_PER_LEVEL,
+  SALES_TRADE_INCOME_BONUS_PER_LEVEL,
+} from '../config/skills'
+import { SIDE_GIGS } from '../config/sidegigs'
+import { WEEKS_PER_MONTH } from '../config/wellbeing'
 import { advanceCorporateCareer, careerStateToCareerLike } from './career'
 import { advanceCompanyMonth, type CompanyState } from './company'
 import { advanceInvestments } from './investments'
@@ -14,6 +31,10 @@ import { type Decisions, type GameState, type MonthlyReport, netWorth } from './
 import { calculateCorporateTax, calculateDividendTax } from './tax'
 import { advanceTradeForMonth } from './trade'
 import { advanceWellbeing, computeMonthlyCommittedHours } from './wellbeing'
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value))
+}
 
 function applyHourlyRateDecisions(company: CompanyState, decisions: Decisions['company']): CompanyState {
   if (!decisions) return company
@@ -59,6 +80,11 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     corporateCareer = result.next
     career = careerStateToCareerLike(corporateCareer, state.age)
     careerEvent = result.event
+    // Nyelvtudás-készség: tartós bónusz a diplomás karrier nettó bérére.
+    career = {
+      ...career,
+      netMonthlyIncomeHuf: career.netMonthlyIncomeHuf * (1 + state.skills.languageLevel * LANGUAGE_CAREER_WAGE_BONUS_PER_LEVEL),
+    }
   }
 
   const saasResult = advanceSaasForMonth(state.saas, decisions.saasMarketingBudgetHuf ?? 0, rng)
@@ -252,6 +278,29 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     }
   }
 
+  // Értékesítés-készség + saját autó: tartós bónusz a vállalkozói
+  // jövedelemre. Programozás-készség: tartós bónusz a SaaS nettó
+  // bevételére.
+  let tradeIncomeHuf = tradeResult.tradeIncomeHuf
+  if (trade?.stage === 'vallalkozo') {
+    const carBonus = state.lifestyle.hasCar ? CAR_TRADE_INCOME_BONUS_RATIO : 0
+    tradeIncomeHuf *= 1 + state.skills.salesLevel * SALES_TRADE_INCOME_BONUS_PER_LEVEL + carBonus
+  }
+  let saasNetIncomeHuf = saasResult.netIncomeHuf
+  if (saas) {
+    saasNetIncomeHuf *= 1 + state.skills.programmingLevel * PROGRAMMING_SAAS_INCOME_BONUS_PER_LEVEL
+  }
+  // Vezetői készség: csökkenti a Kft. tulajdonosi óraigényét.
+  companyOwnerHoursRequired = Math.max(
+    0,
+    companyOwnerHoursRequired - state.skills.managementLevel * MANAGEMENT_OWNER_HOURS_REDUCTION_PER_LEVEL,
+  )
+
+  // Mellékállás: extra jövedelem, extra elfoglaltság.
+  const sideGigIncomeHuf = state.sideGig
+    ? SIDE_GIGS[state.sideGig.type].netHourlyRateHuf * state.sideGig.hoursPerWeek * WEEKS_PER_MONTH
+    : 0
+
   // --- Időkeret/energia/kapcsolatok ---
   const totalCommittedHours = computeMonthlyCommittedHours({
     isStudying: state.monthsUntilGraduation > 0,
@@ -259,6 +308,7 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     tradeAllocatedHoursPerMonth: trade?.stage === 'vallalkozo' ? trade.allocatedHoursPerMonth : 0,
     companyOwnerHoursRequired,
     saasStage: saas?.stage,
+    sideGigWeeklyHours: state.sideGig?.hoursPerWeek,
   })
   const wellbeing = advanceWellbeing(state.player.energy, state.player.relationship, totalCommittedHours)
 
@@ -266,8 +316,17 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
   const relationship = relationshipResult.next
   const childrenMonthlyCostHuf = (relationship?.childrenCount ?? 0) * CHILD_MONTHLY_COST_HUF
 
-  const activeIncomeThisMonthHuf = career.netMonthlyIncomeHuf + tradeResult.tradeIncomeHuf + saasResult.netIncomeHuf
+  const activeIncomeThisMonthHuf = career.netMonthlyIncomeHuf + tradeIncomeHuf + saasNetIncomeHuf + sideGigIncomeHuf
   const energy = wellbeing.energy
+
+  // Egészség: edzőterem havi díja + fittségi szint alakulása (edzőteremmel
+  // regenerálódik, különben lassan kopik).
+  const gymCostHuf = state.lifestyle.gymMembership ? GYM_MONTHLY_COST_HUF : 0
+  const fitnessLevel = clamp(
+    state.health.fitnessLevel + (state.lifestyle.gymMembership ? GYM_MONTHLY_FITNESS_GAIN : 0) - FITNESS_MONTHLY_DECAY,
+    0,
+    100,
+  )
 
   const rentalIncomeNetOfTaxHuf = personalRentalIncomeHuf - personalSzjaOnRentHuf
   const propertyCostsAndDebtServiceHuf =
@@ -283,7 +342,10 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     activeIncomeHuf + (dividendNetHuf ?? 0) + (holdingDividendNetHuf ?? 0) + rentalIncomeNetOfTaxHuf
   const livingCostHuf = state.livingCostHuf
   const investmentContributionsHuf = etfContributionHuf + tbszContributionHuf
-  const otherLifeCostsHuf = childrenMonthlyCostHuf + relationshipResult.breakupCostHuf
+  const carCostHuf = state.lifestyle.hasCar
+    ? CAR_MAINTENANCE_MONTHLY_HUF + (state.lifestyle.carFinancing === 'lease' ? CAR_LEASE_MONTHLY_HUF : 0)
+    : 0
+  const otherLifeCostsHuf = childrenMonthlyCostHuf + relationshipResult.breakupCostHuf + gymCostHuf + carCostHuf
   const salarySurplusHuf =
     incomeHuf -
     livingCostHuf -
@@ -303,10 +365,12 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     cash += salarySurplusHuf
   }
 
-  const { date, age, livingCostHuf: nextLivingCostHuf } = advanceDate(
+  const { date, age, livingCostHuf: nextLivingCostHuf, baseRentHuf: nextBaseRentHuf } = advanceDate(
     state.date,
     state.age,
     livingCostHuf,
+    state.baseRentHuf,
+    state.housing.mode,
     state.macroRates.inflationRate,
   )
   const macroRates = date.month === 1 ? advanceMacroRatesAnnually(state.macroRates, rng) : state.macroRates
@@ -337,7 +401,7 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     livingCostHuf,
     netCashFlowHuf: salarySurplusHuf,
     netWorthHuf: netWorth({ ...state, finances, company, holding, properties, loans, realEstateMarket }),
-    tradeIncomeHuf: tradeResult.tradeIncomeHuf || undefined,
+    tradeIncomeHuf: tradeIncomeHuf || undefined,
     tradeEvent: tradeResult.tradeEvent,
     companyProfitHuf,
     dividendNetHuf,
@@ -352,7 +416,7 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     careerEvent,
     saasEvent: saasResult.event,
     saasMrrHuf: saasResult.mrrHuf || undefined,
-    saasNetIncomeHuf: saas ? saasResult.netIncomeHuf : undefined,
+    saasNetIncomeHuf: saas ? saasNetIncomeHuf : undefined,
     energy,
     relationshipScore: wellbeing.relationship,
     overageHours: wellbeing.overageHours || undefined,
@@ -389,6 +453,8 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     macroRates,
     finances,
     livingCostHuf: nextLivingCostHuf,
+    baseRentHuf: nextBaseRentHuf,
+    health: { fitnessLevel },
     gameOver: age > MAX_AGE,
     history: [...state.history, report],
   }
@@ -398,18 +464,28 @@ function advanceDate(
   date: GameState['date'],
   age: number,
   livingCostHuf: number,
+  baseRentHuf: number,
+  housingMode: GameState['housing']['mode'],
   inflationRate: number,
-): { date: GameState['date']; age: number; livingCostHuf: number } {
+): { date: GameState['date']; age: number; livingCostHuf: number; baseRentHuf: number } {
   if (date.month === 12) {
+    // Rents/costs drift with the current (time-varying) inflation rate at
+    // each year boundary. ASSUMPTION: applied once a year rather than
+    // monthly-compounded, to keep the number movements legible in the
+    // monthly report. "sajat_lakas" (own home) inflates livingCostHuf
+    // directly (it is a utility cost, not a rent-mode ratio); every
+    // rent-based housing mode instead inflates the shared baseRentHuf and
+    // re-derives livingCostHuf as baseRentHuf * the mode's ratio, so
+    // switching housing mode never fights the inflation indexing.
+    const nextBaseRentHuf = baseRentHuf * (1 + inflationRate)
+    const nextLivingCostHuf =
+      housingMode === 'sajat_lakas' ? livingCostHuf * (1 + inflationRate) : nextBaseRentHuf * HOUSING_COST_RATIO[housingMode]
     return {
       date: { year: date.year + 1, month: 1 },
       age: age + 1,
-      // Rents/costs drift with the current (time-varying) inflation rate
-      // at each year boundary. ASSUMPTION: applied once a year rather
-      // than monthly-compounded, to keep the number movements legible in
-      // the monthly report.
-      livingCostHuf: livingCostHuf * (1 + inflationRate),
+      livingCostHuf: nextLivingCostHuf,
+      baseRentHuf: nextBaseRentHuf,
     }
   }
-  return { date: { year: date.year, month: date.month + 1 }, age, livingCostHuf }
+  return { date: { year: date.year, month: date.month + 1 }, age, livingCostHuf, baseRentHuf }
 }

@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import {
+  bidForContractAction,
   foundCompanyAction,
+  soleTraderMarketingAction,
   startSoleTraderAction,
   startTradeTrainingAction,
   quitTradeAction,
 } from '../engine/actions'
 import type { GameState } from '../engine/state'
 import { canBecomeSoleTrader, skillLevelFromXp, type TrainingFormat } from '../engine/trade'
+import { BIG_ORDER_REPUTATION_THRESHOLD } from '../config/events'
 import { MIN_FOUNDING_CAPITAL_HUF } from '../config/company'
 import { TRADES, type TradeType } from '../config/trades'
 import { formatHuf } from './formatters'
@@ -19,6 +22,7 @@ type Props = {
 }
 
 export function TradePanel({ state, onStateChange, tradeDecisions, onTradeDecisionsChange }: Props) {
+  const [marketingAmountHuf, setMarketingAmountHuf] = useState(100_000)
   const [selectedTrade, setSelectedTrade] = useState<TradeType>('villanyszerelo')
   const [selectedFormat, setSelectedFormat] = useState<TrainingFormat>('teljes_ido')
   const trade = state.trade
@@ -172,6 +176,29 @@ export function TradePanel({ state, onStateChange, tradeDecisions, onTradeDecisi
             </button>
           </div>
         )}
+        <div className="trade-actions">
+          <button
+            disabled={trade.reputationScore < BIG_ORDER_REPUTATION_THRESHOLD}
+            onClick={() => onStateChange(bidForContractAction(state))}
+          >
+            Ajánlatadás nagy munkára (hírnév {BIG_ORDER_REPUTATION_THRESHOLD}+ kell)
+          </button>
+        </div>
+        <div className="trade-actions">
+          <label>
+            Márkaépítés/marketing (Ft, egyszeri)
+            <input
+              type="number"
+              min={0}
+              step={10_000}
+              value={marketingAmountHuf}
+              onChange={(e) => setMarketingAmountHuf(Number(e.target.value) || 0)}
+            />
+          </label>
+          <button onClick={() => onStateChange(soleTraderMarketingAction(state, marketingAmountHuf))}>
+            Márkaépítés indítása
+          </button>
+        </div>
         <button className="danger" onClick={() => onStateChange(quitTradeAction(state))}>
           Vállalkozás megszüntetése
         </button>

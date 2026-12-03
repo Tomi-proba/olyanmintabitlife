@@ -309,17 +309,51 @@ halad; az állapota:
   (trade/company/property/career/saas/relationship) egyelőre a régi
   "Legutóbbi havi riport" blokkban maradnak, a teljes egységesítés az
   5. fázis feladata.
-- **2. fázis (tervezve)** — NPC-rendszer: névvel, korral,
-  személyiség-címkékkel és -100..100 kapcsolati pontszámmal rendelkező
-  szereplők (család, barátok, partner, főnök/kollégák, ügyfelek,
-  alkalmazottak, üzleti partnerek), "Kapcsolatok" fül interakciókkal. A
-  jelenlegi, egyszerű párkapcsolati állapotgép (`engine/relationships.ts`)
-  ekkor olvad be teljesen az NPC-rendszerbe.
-- **3. fázis (tervezve)** — sokkal több cselekvési lehetőség
-  területenként (lakhatás, munka, készségek, életmód, egészség, pénz —
-  ide értve egy kaszinót is —, vállalkozás).
+- **2. fázis (elvetve)** — a tervezett NPC-rendszer (névvel, korral,
+  személyiség-címkékkel, -100..100 kapcsolati pontszámmal rendelkező
+  szereplők, "Kapcsolatok" fül) explicit döntés alapján NEM készül el.
+  A meglévő, egyszerű párkapcsolati állapotgép (`engine/relationships.ts`)
+  és a `player.relationship` általános mutató marad az egyetlen
+  kapcsolati modell; a könnyű "emlékezet-címke" mechanizmus
+  (`eventFlags`) helyettesíti azt, amit egy NPC-memória adna.
+- **3. fázis (kész)** — sokkal több cselekvési lehetőség
+  területenként:
+  - **Lakhatás**: váltás szülőknél/kollégium/albérlet (lakótárssal
+    vagy egyedül) és saját lakás között (bérlőként); a bérleti díj
+    alapja (`baseRentHuf`) évente inflálódik, a tényleges megélhetési
+    költség a választott módtól függő arányban (`HOUSING_COST_RATIO`)
+    számolódik belőle.
+  - **Munka**: állásváltás, fizetésemelés kérése, túlóra egyszeri
+    bevételért, felmondás, és mellékállás (futár, korrepetálás,
+    rendezvényes munka, online eladás) a fő munka/tanulás mellett.
+  - **Készségek**: jogosítvány megszerzése, és 4, 0-5 szintig
+    fejleszthető készség (nyelv, értékesítés, vezetői, programozás),
+    amik utólag, a már kiszámolt havi összegekre ültetett bónuszként
+    hatnak a diplomás bérre, a vállalkozói/SaaS bevételre és a Kft.
+    tulajdonosi óraigényre.
+  - **Életmód**: autó vétele (készpénz/hitel/lízing) és eladása,
+    edzőtermi tagság, telefon/ruha vásárlás, hobbi-kiruccanás és
+    utazás — mind egyszeri, azonnali hatású cselekvés.
+  - **Egészség**: fittségi szint (`health.fitnessLevel`), amit az
+    edzés-cselekvés és az orvosi kivizsgálás növel, havi lassú bomlás
+    csökkent, és ami visszahat a betegség/kiégés havi esélyére
+    (`content/events/egeszseg.ts` `fitnessFactor`).
+  - **Pénz**: fedezetlen személyi hitel, player-kezdeményezett
+    spekulatív befektetés, és egy egyszerű, piros/fekete rulett-szerű
+    **kaszinó** valós házelőnnyel (`CASINO_WIN_CHANCE` = 18/38) és egy
+    játékfüggőség-kockázati `eventFlag`-gel, amit egy jövőbeli
+    eseménybővítés felhasználhat.
+  - **Vállalkozás**: ajánlatadás nagy munkára (hírnév-küszöb felett) és
+    egyszeri márkaépítés/marketing-kiadás a hírnév gyorsabb
+    növeléséért.
+  Ezek mind új, dedikált UI panelek (`SkillsPanel`, `LifestylePanel`,
+  `HealthPanel`, `MoneyPanel`) és a `CareerPanel`/`TradePanel`
+  kiegészítései - minden cselekvés önálló, tiszta `(state, ...) =>
+  newState` függvény az `engine/actions.ts`-ben, a meglévő mintát
+  követve.
 - **4. fázis (tervezve)** — az eseménykönyvtár bővítése 150+ eseményre,
-  bekötve az NPC-kbe és az új cselekvési menük állapotába.
+  amelyek az új cselekvési menük állapotát (lakhatási mód, készségek,
+  autó, egészség, kaszinó-flag stb.) is figyelembe veszik.
 - **5. fázis (tervezve)** — a hírfolyam egységesítése (minden
   pálya-specifikus esemény is ide kerül) + általános finomhangolás.
 
@@ -396,6 +430,19 @@ halad; az állapota:
   mutatót és néhány könnyű "emlékezet-címkét" (`eventFlags`) mozgatják.
   Az esemény kiválasztás emiatt egyelőre NEM veszi figyelembe, hogy
   melyik konkrét baráttal/ügyféllel történt valami korábban.
+- A készségfejlesztés (jogosítvány, nyelv, értékesítés, vezetői,
+  programozás) egyszeri, azonnali hatású fizetés-és-szintlépés —
+  nincs több hónapos tanulási idő vagy bukási esély modellezve.
+- Az autó eladása nem fizet vissza a jelenlegi piaci értékből, és nem
+  törli automatikusan a hozzá tartozó hitelt/lízinget — csak a
+  `lifestyle.hasCar`/`carFinancing` állapotot állítja vissza, a
+  felvett hitel a `loans` tömbben tovább futhat.
+- A mellékállások (futár, korrepetálás stb.) fix nettó óradíjjal
+  futnak, nincs saját fejlődési/hírnév-mechanikájuk, szemben a
+  fő karrierpályákkal.
+- A kaszinó és a spekulatív befektetés player-kezdeményezett
+  cselekvésként bármikor, korlátlanul ismételhető ugyanazon hónapban
+  is — nincs havi limit vagy "lehiggadási" várakozási idő.
 - A "barát felajánl közös céget" esemény nem modellez valódi
   tulajdonrész-megosztást (a `CompanyState`-nek nincs ownership-mezője)
   - a hatás helyette egy egyszerű, de valós közelítés: a cég induló

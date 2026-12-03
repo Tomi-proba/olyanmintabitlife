@@ -187,3 +187,23 @@ export function createGeneralCompanyLoan(
     isOtthonStart: false,
   }
 }
+
+// --- Általános, fedezetlen SZEMÉLYI hitel (nem ingatlanhoz kötött) ---
+export function createPersonalLoan(
+  id: string,
+  principalHuf: number,
+  annualRate: number,
+  termYears: number,
+): Loan {
+  const termMonths = termYears * 12
+  return {
+    id,
+    propertyId: undefined,
+    ownerType: 'personal',
+    principalRemainingHuf: principalHuf,
+    annualRate,
+    monthlyPaymentHuf: calculateMonthlyPayment(principalHuf, annualRate, termMonths),
+    monthsRemaining: termMonths,
+    isOtthonStart: false,
+  }
+}

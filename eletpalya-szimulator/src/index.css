@@ -791,3 +791,149 @@ button:disabled {
 .saas-panel button.danger:hover {
   background: #b91c1c;
 }
+
+.career-actions,
+.trade-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.side-gig-section,
+.side-gig-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.side-gig-picker {
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.side-gig-picker input[type='number'] {
+  width: 70px;
+  padding: 8px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+.hint-text {
+  color: #6b7280;
+  font-size: 13px;
+  margin: 0;
+}
+
+.skills-panel,
+.lifestyle-panel,
+.health-panel,
+.money-panel {
+  background: white;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.skills-panel h3,
+.lifestyle-panel h3,
+.health-panel h3,
+.money-panel h3 {
+  margin: 0;
+}
+
+.skill-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.skills-panel button,
+.lifestyle-panel button,
+.health-panel button,
+.money-panel button {
+  background: #2563eb;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.skills-panel button:hover:not(:disabled),
+.lifestyle-panel button:hover:not(:disabled),
+.health-panel button:hover:not(:disabled),
+.money-panel button:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.skills-panel button:disabled,
+.lifestyle-panel button:disabled,
+.health-panel button:disabled,
+.money-panel button:disabled {
+  background: #9ca3af;
+  cursor: not-allowed;
+}
+
+.lifestyle-panel button.danger,
+.money-panel button.danger {
+  background: #dc2626;
+}
+
+.lifestyle-panel button.danger:hover,
+.money-panel button.danger:hover {
+  background: #b91c1c;
+}
+
+.lifestyle-panel h4,
+.health-panel h4,
+.money-panel h4 {
+  margin: 0 0 4px 0;
+  font-size: 15px;
+}
+
+.housing-options,
+.car-options,
+.shopping-actions,
+.health-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.gym-section,
+.personal-loan-section,
+.speculative-section,
+.casino-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.money-panel label,
+.lifestyle-panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  max-width: 260px;
+}
+
+.money-panel input[type='number'],
+.lifestyle-panel input[type='number'] {
+  padding: 8px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 15px;
+}

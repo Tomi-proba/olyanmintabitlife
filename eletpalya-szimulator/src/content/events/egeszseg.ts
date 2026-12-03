@@ -21,17 +21,27 @@ import {
   SCREENING_COST_HUF,
   SCREENING_MIN_AGE,
 } from '../../config/events'
+import { FITNESS_ILLNESS_CHANCE_REDUCTION_PER_POINT, FITNESS_INITIAL } from '../../config/health'
 import { ENERGY_LOW_THRESHOLD } from '../../config/wellbeing'
 import { setEventFlag, type EventDefinition } from '../../engine/eventEngine'
 import { adjustCash, adjustEnergy, adjustRelationship, currentActiveIncomeHuf, fmt } from './helpers'
 
-function illnessChance(state: { age: number; player: { energy: number } }): number {
+// A fittségi szint (lásd engine/actions.ts exerciseAction/doctorCheckupAction
+// és a config/health.ts GYM_MONTHLY_FITNESS_GAIN) az 50-es alapszinthez
+// képesti eltérésével arányosan csökkenti/növeli a betegség- és
+// kiégés-esélyt - 0,3x..1,7x közé szorítva, hogy sosem tűnjön el teljesen.
+function fitnessFactor(state: { health: { fitnessLevel: number } }): number {
+  const delta = state.health.fitnessLevel - FITNESS_INITIAL
+  return Math.max(0.3, Math.min(1.7, 1 - delta * FITNESS_ILLNESS_CHANCE_REDUCTION_PER_POINT))
+}
+
+function illnessChance(state: { age: number; player: { energy: number }; health: { fitnessLevel: number } }): number {
   const ageFactor =
     1 +
     (Math.max(0, state.age - ILLNESS_AGE_SCALING_START_AGE) / (80 - ILLNESS_AGE_SCALING_START_AGE)) *
       (ILLNESS_AGE_SCALING_MAX_MULTIPLIER - 1)
   const lowEnergyFactor = state.player.energy < ENERGY_LOW_THRESHOLD ? ILLNESS_LOW_ENERGY_MULTIPLIER : 1
-  return ILLNESS_BASE_CHANCE_PER_MONTH * ageFactor * lowEnergyFactor
+  return ILLNESS_BASE_CHANCE_PER_MONTH * ageFactor * lowEnergyFactor * fitnessFactor(state)
 }
 
 export const egeszsegEvents: EventDefinition[] = [
@@ -130,7 +140,7 @@ export const egeszsegEvents: EventDefinition[] = [
     category: 'egeszseg',
     cooldownMonths: 6,
     condition: (state) => state.player.energy < BURNOUT_THRESHOLD_ENERGY,
-    monthlyChance: () => BURNOUT_CHANCE_PER_MONTH,
+    monthlyChance: (state) => BURNOUT_CHANCE_PER_MONTH * fitnessFactor(state),
     text: () => 'Napok óta alig bírsz kikelni az ágyból - a kiégés tünetei egyre erősebbek.',
     choices: [
       {

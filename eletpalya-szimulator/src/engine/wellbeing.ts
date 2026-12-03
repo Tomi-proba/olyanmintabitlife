@@ -20,6 +20,7 @@ export type HoursContext = {
   tradeAllocatedHoursPerMonth: number
   companyOwnerHoursRequired: number
   saasStage: 'fejlesztes' | 'elindult' | undefined
+  sideGigWeeklyHours?: number
 }
 
 // Total hours/month the player has committed across every active track -
@@ -30,6 +31,7 @@ export function computeMonthlyCommittedHours(context: HoursContext): number {
   if (context.isStudying) hours += UNIVERSITY_STUDY_WEEKLY_HOURS * WEEKS_PER_MONTH
   if (context.saasStage === 'fejlesztes') hours += SAAS_DEVELOPMENT_WEEKLY_HOURS * WEEKS_PER_MONTH
   if (context.saasStage === 'elindult') hours += SAAS_ONGOING_WEEKLY_HOURS * WEEKS_PER_MONTH
+  hours += (context.sideGigWeeklyHours ?? 0) * WEEKS_PER_MONTH
   return hours
 }
 
