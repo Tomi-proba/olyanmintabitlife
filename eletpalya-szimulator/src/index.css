@@ -49,6 +49,53 @@ body {
   border-radius: 8px;
 }
 
+.existing-traits {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+
+.existing-traits legend {
+  font-size: 14px;
+  font-weight: 700;
+  padding: 0 4px;
+}
+
+.existing-traits .hint-text {
+  margin: 0 0 4px 0;
+}
+
+.checkbox-row {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px !important;
+  font-weight: 500 !important;
+}
+
+.checkbox-row input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+}
+
+.skill-level-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.skill-level-row select {
+  font-size: 15px;
+  padding: 6px 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+}
+
 .start-form button,
 .time-controls button,
 .save-slot button,

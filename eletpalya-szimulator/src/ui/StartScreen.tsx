@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { MAX_SKILL_LEVEL } from '../config/skills'
 import type { NewGameInputs } from '../engine/state'
 
 type Props = {
@@ -11,6 +12,14 @@ export function StartScreen({ onStart }: Props) {
   const [savings, setSavings] = useState('0')
   const [monthsUntilGraduation, setMonthsUntilGraduation] = useState('24')
 
+  const [hasDrivingLicense, setHasDrivingLicense] = useState(false)
+  const [hasCar, setHasCar] = useState(false)
+  const [hasGymMembership, setHasGymMembership] = useState(false)
+  const [languageLevel, setLanguageLevel] = useState(0)
+  const [salesLevel, setSalesLevel] = useState(0)
+  const [managementLevel, setManagementLevel] = useState(0)
+  const [programmingLevel, setProgrammingLevel] = useState(0)
+
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
     onStart({
@@ -18,6 +27,13 @@ export function StartScreen({ onStart }: Props) {
       weeklyHours: Number(weeklyHours) || 0,
       startingSavingsHuf: Number(savings) || 0,
       monthsUntilGraduation: Number(monthsUntilGraduation) || 0,
+      hasDrivingLicense,
+      hasCar,
+      hasGymMembership,
+      languageLevel,
+      salesLevel,
+      managementLevel,
+      programmingLevel,
     })
   }
 
@@ -70,6 +86,73 @@ export function StartScreen({ onStart }: Props) {
             onChange={(e) => setMonthsUntilGraduation(e.target.value)}
           />
         </label>
+        <fieldset className="existing-traits">
+          <legend>Mi van meg már most?</legend>
+          <p className="hint-text">
+            Jelöld be, ha a valóságban már megvan - így a játékban nem kell újra
+            "megszerezned" a kezdéskor.
+          </p>
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={hasDrivingLicense}
+              onChange={(e) => setHasDrivingLicense(e.target.checked)}
+            />
+            Van jogosítványod
+          </label>
+          <label className="checkbox-row">
+            <input type="checkbox" checked={hasCar} onChange={(e) => setHasCar(e.target.checked)} />
+            Van autód
+          </label>
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={hasGymMembership}
+              onChange={(e) => setHasGymMembership(e.target.checked)}
+            />
+            Van edzőtermi bérleted
+          </label>
+          <div className="skill-level-row">
+            <span>Nyelvtudás szintje</span>
+            <select value={languageLevel} onChange={(e) => setLanguageLevel(Number(e.target.value))}>
+              {Array.from({ length: MAX_SKILL_LEVEL + 1 }, (_, level) => (
+                <option key={level} value={level}>
+                  {level}/{MAX_SKILL_LEVEL}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="skill-level-row">
+            <span>Értékesítési tapasztalat szintje</span>
+            <select value={salesLevel} onChange={(e) => setSalesLevel(Number(e.target.value))}>
+              {Array.from({ length: MAX_SKILL_LEVEL + 1 }, (_, level) => (
+                <option key={level} value={level}>
+                  {level}/{MAX_SKILL_LEVEL}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="skill-level-row">
+            <span>Vezetői tapasztalat szintje</span>
+            <select value={managementLevel} onChange={(e) => setManagementLevel(Number(e.target.value))}>
+              {Array.from({ length: MAX_SKILL_LEVEL + 1 }, (_, level) => (
+                <option key={level} value={level}>
+                  {level}/{MAX_SKILL_LEVEL}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="skill-level-row">
+            <span>Programozói tudás szintje</span>
+            <select value={programmingLevel} onChange={(e) => setProgrammingLevel(Number(e.target.value))}>
+              {Array.from({ length: MAX_SKILL_LEVEL + 1 }, (_, level) => (
+                <option key={level} value={level}>
+                  {level}/{MAX_SKILL_LEVEL}
+                </option>
+              ))}
+            </select>
+          </div>
+        </fieldset>
         <button type="submit">Életpálya indítása</button>
       </form>
     </div>

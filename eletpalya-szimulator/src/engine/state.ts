@@ -10,6 +10,7 @@ import { STOCK_INDEX_INITIAL } from '../config/investments'
 import { INFLATION_LONG_RUN_AVERAGE, MORTGAGE_RATE_LONG_RUN_AVERAGE } from '../config/macro'
 import type { DistrictId } from '../config/realEstate'
 import type { SideGigType } from '../config/sidegigs'
+import { MAX_SKILL_LEVEL } from '../config/skills'
 import type { CorporateCareerState } from './career'
 import type { CompanyState, HoldingState } from './company'
 import type { MacroRates } from './macro'
@@ -238,6 +239,21 @@ export type NewGameInputs = {
   // meg sajátot (pl. tesztek) - a start képernyő mindig explicit kéri.
   monthsUntilGraduation?: number
   seed?: number
+  // Már meglévő készségek/javak a játék kezdetén - a start képernyőn
+  // bejelölhető, hogy ne kelljen a nulláról "megvenni" azt, ami a
+  // valóságban már megvan (pl. jogosítvány). Mind opcionális, alapértékük
+  // a korábbi, "mindenki nullából indul" viselkedést adja vissza.
+  hasDrivingLicense?: boolean
+  hasCar?: boolean
+  hasGymMembership?: boolean
+  languageLevel?: number
+  salesLevel?: number
+  managementLevel?: number
+  programmingLevel?: number
+}
+
+function clampSkillLevel(level: number | undefined): number {
+  return Math.max(0, Math.min(MAX_SKILL_LEVEL, Math.round(level ?? 0)))
 }
 
 export function initialState(inputs: NewGameInputs): GameState {
@@ -264,8 +280,14 @@ export function initialState(inputs: NewGameInputs): GameState {
     livingCostHuf: STARTING_RENT_HUF,
     baseRentHuf: STARTING_RENT_HUF,
     housing: { mode: 'alberlet_egyedul' },
-    skills: { drivingLicense: false, languageLevel: 0, salesLevel: 0, managementLevel: 0, programmingLevel: 0 },
-    lifestyle: { hasCar: false, gymMembership: false },
+    skills: {
+      drivingLicense: inputs.hasDrivingLicense ?? false,
+      languageLevel: clampSkillLevel(inputs.languageLevel),
+      salesLevel: clampSkillLevel(inputs.salesLevel),
+      managementLevel: clampSkillLevel(inputs.managementLevel),
+      programmingLevel: clampSkillLevel(inputs.programmingLevel),
+    },
+    lifestyle: { hasCar: inputs.hasCar ?? false, gymMembership: inputs.hasGymMembership ?? false },
     health: { fitnessLevel: FITNESS_INITIAL },
     casinoPlaysCount: 0,
     monthsUntilGraduation: Math.max(0, inputs.monthsUntilGraduation ?? 24),
