@@ -1,11 +1,14 @@
 # Életpálya-szimulátor
 
-Böngészőben futó, magyar nyelvű pénzügyi életszimuláció: 21 évesen indulsz a
-saját valós helyzetedből (BGE-s hallgató, gyakornok, XIII. kerületi
+Böngészőben futó, magyar nyelvű élet-/pénzügyi szimuláció: 21 évesen indulsz
+a saját valós helyzetedből (BGE-s hallgató, gyakornok, XIII. kerületi
 albérlet), és havi lépésekben éled az életet 80 éves korodig — tanulás,
-munka, vállalkozás, befektetés, lakásvásárlás. Nincs "győzelem", a cél egy
-minél jobb életpálya felépítése. A cél, hogy minden szám a valós magyar
-viszonyokhoz igazodjon (2026-os kiindulással).
+munka, vállalkozás, befektetés, lakásvásárlás, magánélet. Nincs "győzelem",
+a cél egy minél jobb életpálya felépítése. Minden pénzügyi szám a valós
+magyar viszonyokhoz igazodik (2026-os kiindulással), és egy élő, BitLife-
+jellegű eseményrétegen keresztül éled meg a hónapokat: havonta 0-3 döntési
+helyzet elé állít a játék, 2-4 választási lehetőséggel, valós pénzügyi
+nagyságrendű következményekkel.
 
 Ez egy önálló app a repóban, saját `package.json`-nal és dev szerverrel.
 
@@ -90,11 +93,32 @@ src/
                                csúcs nettó vagyon + dátum, passzív
                                jövedelem először aktívnál magasabb
                                dátum, cég önjáróvá válásának dátuma
+    eventEngine.ts              Élő, választós eseményrendszer motorja:
+                               havonta 0-3 jogosult esemény sorsolása
+                               (mindegyik a saját, független havi
+                               esélyét sorsolja ki, nem egy közös
+                               keretből), a játékos döntésének
+                               alkalmazása, cooldown, eseménylánc
+                               (késleltetett folytatás egy jövőbeli
+                               hónapra beütemezve), hírfolyam-bejegyzés.
+                               Az `advanceMonth` a UI belépési pontja:
+                               nextMonth + esedékes láncfolytatások +
+                               az új hónap eseményeinek sorsolása.
     actions.ts             Diszkrét, egyszeri döntések (képzés indítása,
                             vállalkozóvá válás, Kft. alapítása,
                             alkalmazott/művezető felvétele,
                             összeköltözés, házasság, gyerekvállalás,
                             ...) - külön a havi nextMonth-tól
+  content/
+    events/             Adatvezérelt eseménykönyvtár - minden esemény
+                         egy sima adatobjektum (feltétel, havi esély,
+                         szöveg, 2-4 választás, mindegyik saját tiszta
+                         hatásfüggvénnyel), kategóriánkénti fájlokban
+                         (egeszseg.ts, munka.ts, vallalkozas.ts,
+                         ingatlan.ts, penz.ts, kapcsolatok.ts,
+                         veletlen.ts), az index.ts fogja össze
+                         ALL_EVENTS-be. Új esemény = új objektum egy
+                         listában, nem motorkód-módosítás.
   config/
     economy.ts      MINDEN gazdasági/adó paraméter itt, forrással vagy
                      "ASSUMPTION" jelöléssel ott, ahol a pontos 2026-os
@@ -118,8 +142,14 @@ src/
                      mean-reversion sebessége, zaj szórása, min/max sáv.
     wellbeing.ts       Havi időkeret (240 óra), energia/kapcsolatok
                      regenerálódási/kopási rátája túl-/alulterhelésnél.
-    events.ts          Betegség/NAV/nagy megrendelés/nem fizető ügyfél/
-                     felújítási hozzájárulás gyakorisága és mértéke.
+    events.ts          Az élő eseményrendszer MINDEN paramétere: a
+                     havi esemény-limit, az alapértelmezett cooldown,
+                     és minden egyes `content/events/*.ts`-beli
+                     esemény saját havi esélye/pénzügyi nagyságrendje
+                     egy helyen (betegség, NAV, nagy megrendelés, nem
+                     fizető ügyfél, felújítási hozzájárulás, kölcsön-
+                     kérés, spekulatív befektetés, csalás, bérlő
+                     nehéz helyzete, kedvezményes lakás, stb.).
     family.ts          Párkeresés alapesélye, kapcsolatminőség drift,
                      szakítási küszöb, összeköltözés/házasság
                      időküszöbei, esküvő/gyerek költségei.
@@ -128,7 +158,10 @@ src/
   state/
     persistence.ts  localStorage mentési helyek + JSON export/import
   ui/             React komponensek (StartScreen, Dashboard, TradePanel,
-                   RelationshipPanel, LifeSummaryPanel, grafikonok)
+                   RelationshipPanel, LifeSummaryPanel, EventCard
+                   (az aktuális döntési helyzet kártyája, letiltja a
+                   hónapléptetést, amíg el nincs döntve), FeedPanel
+                   (a hírfolyam), grafikonok)
 ```
 
 `nextMonth` szándékosan tiszta függvény: a motor semmit nem tud a UI-ról,
@@ -246,6 +279,50 @@ a `nextMonth`-on mennek keresztül, hanem saját tiszta függvények
   állampapír-befektetés), amelyek garantálják, hogy a motor végig
   véges, nem abszurd nagyságrendű számokat ad.
 
+## Élő eseményrendszer (BitLife-jellegű újratervezés)
+
+A 7 fázisos pénzügyi motor elkészülte után a játék egy második,
+nagyobb átalakításon esett át, hogy ne csak számokban, hanem
+döntésekben és történetekben is éljen. Ez a munka is fázisokban
+halad; az állapota:
+
+- **1. fázis (kész)** — eseménymotor + ~30 esemény. A hónap kétfázisúvá
+  vált: a UI mostantól `advanceMonth`-ot hív `nextMonth` helyett, ami a
+  megszokott havi gazdasági számítás UTÁN lefuttatja az esedékes
+  eseményláncokat, majd kisorsolja az új hónap eseményeit. Minden
+  esemény a SAJÁT, független havi esélyét sorsolja ki (nem egy közös
+  "slot" keretből versenyeznek) - ez adja a "0-3 esemény/hónap" érzetet
+  úgy, hogy egy ritka esemény (pl. NAV-ellenőrzés, 0,3%/hó) tényleg
+  ritka is marad egy gyakori mellett (pl. apró szerencse, 2%/hó). Amíg
+  van el nem döntött esemény, a "Következő hónap" gomb le van tiltva -
+  ezért az "Ugrás 1 évet" bulk-skip gomb megszűnt (nem lehetne
+  értelmesen automatán átugrani 12 hónapnyi döntési helyzetet). A régi,
+  néma Phase 7 események (betegség, NAV-ellenőrzés, nagy megrendelés,
+  nem fizető ügyfél, felújítási hozzájárulás) beolvadtak az új
+  könyvtárba, immár valódi választásokkal (pl. betegségnél: pihensz
+  vagy tovább dolgozol; NAV-nál: együttműködsz vagy megpróbálsz
+  eltitkolni valamit, erkölcsi dilemmával és valós lebukási
+  kockázattal). Eseményláncok (`scheduleFollowUp`) is léteznek: egy
+  döntés hónapokkal később is visszaüthet. Élő hírfolyam (FeedPanel) az
+  eddig lezajlott, választáson alapuló eseményeket mutatja elbeszélő
+  hangon - egyelőre csak ezeket; a pálya-specifikus eseményszövegek
+  (trade/company/property/career/saas/relationship) egyelőre a régi
+  "Legutóbbi havi riport" blokkban maradnak, a teljes egységesítés az
+  5. fázis feladata.
+- **2. fázis (tervezve)** — NPC-rendszer: névvel, korral,
+  személyiség-címkékkel és -100..100 kapcsolati pontszámmal rendelkező
+  szereplők (család, barátok, partner, főnök/kollégák, ügyfelek,
+  alkalmazottak, üzleti partnerek), "Kapcsolatok" fül interakciókkal. A
+  jelenlegi, egyszerű párkapcsolati állapotgép (`engine/relationships.ts`)
+  ekkor olvad be teljesen az NPC-rendszerbe.
+- **3. fázis (tervezve)** — sokkal több cselekvési lehetőség
+  területenként (lakhatás, munka, készségek, életmód, egészség, pénz —
+  ide értve egy kaszinót is —, vállalkozás).
+- **4. fázis (tervezve)** — az eseménykönyvtár bővítése 150+ eseményre,
+  bekötve az NPC-kbe és az új cselekvési menük állapotába.
+- **5. fázis (tervezve)** — a hírfolyam egységesítése (minden
+  pálya-specifikus esemény is ide kerül) + általános finomhangolás.
+
 ## Ismert egyszerűsítések
 
 - A start képernyőn megadott kezdő (gyakornoki) fizetés direktben nettó
@@ -313,3 +390,24 @@ a `nextMonth`-on mennek keresztül, hanem saját tiszta függvények
   hozzá kötelező Kft., szemben a valósággal, ahol ez gyakori lenne).
 - A SaaS eladási ára egyetlen ARR-szorzóval becsült, nem alkuval vagy
   due diligence-szel.
+- Az 1. fázisban az esemény-szövegek még nem neveznek meg konkrét,
+  emlékező NPC-ket ("egy barátod", "egy ügyfeled") - ez a 2. fázis
+  (NPC-rendszer) feladata; addig csak a `player.relationship` általános
+  mutatót és néhány könnyű "emlékezet-címkét" (`eventFlags`) mozgatják.
+  Az esemény kiválasztás emiatt egyelőre NEM veszi figyelembe, hogy
+  melyik konkrét baráttal/ügyféllel történt valami korábban.
+- A "barát felajánl közös céget" esemény nem modellez valódi
+  tulajdonrész-megosztást (a `CompanyState`-nek nincs ownership-mezője)
+  - a hatás helyette egy egyszerű, de valós közelítés: a cég induló
+    tőkéjének csak a felét kapod meg készpénzben, a többi "a barátodé".
+- A "kedvezményes lakás, ha az eladó X évig bennlakhat" esemény a
+  tartózkodási idő LEJÁRTÁT nem követi évek szerint (nincs ilyen mező a
+  Property típuson) - a vásárlás ténylegesen egy azonnal, mérsékelt
+  bérleti díjjal kiadott lakás, nem egy ideiglenesen nem bérbeadható.
+- Az egyes események havi esélye/pénzügyi nagyságrendje (pl. hány %
+  eséllyel kérnek kölcsönt, mekkora egy nagy megrendelés bónusza) egyelőre
+  ASSUMPTION-becslés, nem kalibrált a többi mechanikához képest - ez a
+  finomhangolás tárgya a tesztjátékok alapján.
+- A "Következő hónap" időugrás mostantól mindig pontosan 1 hónap -
+  nincs többhavi/éves gyorsítás, mert az eseményrendszer minden
+  hónapban megállhat egy döntési helyzetnél.

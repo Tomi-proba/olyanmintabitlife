@@ -39,3 +39,15 @@ export function gaussianNoise(rng: Rng): number {
   const u2 = rng.next()
   return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2)
 }
+
+// Weighted pick among a non-empty list of items (e.g. which eligible event
+// fires this month-slot). Weights need not sum to 1 - they are relative.
+export function rngPick<T>(rng: Rng, items: T[], weights: number[]): T {
+  const total = weights.reduce((sum, w) => sum + w, 0)
+  let roll = rng.next() * total
+  for (let i = 0; i < items.length; i++) {
+    roll -= weights[i]
+    if (roll <= 0) return items[i]
+  }
+  return items[items.length - 1]
+}

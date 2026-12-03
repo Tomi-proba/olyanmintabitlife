@@ -1,5 +1,5 @@
 import { AUTONOMY_THRESHOLD_FOR_SAFE_EXPANSION } from '../config/company'
-import type { GameDate, MonthlyReport } from './state'
+import type { FeedEntry, GameDate, MonthlyReport } from './state'
 
 export type LifeSummary = {
   finalAge: number
@@ -14,16 +14,15 @@ export type LifeSummary = {
 // Scans the full monthly history after a game ends (or at any point during
 // it) to surface a handful of milestone dates for the end-of-game summary
 // screen. Pure and read-only: it never mutates GameState.history.
-export function buildLifeSummary(history: MonthlyReport[]): LifeSummary {
+export function buildLifeSummary(history: MonthlyReport[], feed: FeedEntry[] = []): LifeSummary {
   if (history.length === 0) {
-    return { finalAge: 0, finalNetWorthHuf: 0, peakNetWorthHuf: 0, totalLifeEventCount: 0 }
+    return { finalAge: 0, finalNetWorthHuf: 0, peakNetWorthHuf: 0, totalLifeEventCount: feed.length }
   }
 
   let peakNetWorthHuf = -Infinity
   let peakNetWorthDate: GameDate | undefined
   let passiveOvertakesActiveDate: GameDate | undefined
   let companyAutonomousDate: GameDate | undefined
-  let totalLifeEventCount = 0
 
   for (const report of history) {
     if (report.netWorthHuf > peakNetWorthHuf) {
@@ -45,7 +44,6 @@ export function buildLifeSummary(history: MonthlyReport[]): LifeSummary {
     ) {
       companyAutonomousDate = report.date
     }
-    totalLifeEventCount += report.lifeEvents?.length ?? 0
   }
 
   const last = history[history.length - 1]
@@ -56,6 +54,6 @@ export function buildLifeSummary(history: MonthlyReport[]): LifeSummary {
     peakNetWorthDate,
     passiveOvertakesActiveDate,
     companyAutonomousDate,
-    totalLifeEventCount,
+    totalLifeEventCount: feed.length,
   }
 }

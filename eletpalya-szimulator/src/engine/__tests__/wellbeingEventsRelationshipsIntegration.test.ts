@@ -31,22 +31,6 @@ describe('nextMonth: wellbeing', () => {
   })
 })
 
-describe('nextMonth: random life events', () => {
-  it('occasionally fires lifeEvents and lets them affect cash or energy', () => {
-    let state = freshState()
-    let sawLifeEvent = false
-    for (let i = 1; i <= 400; i++) {
-      state = nextMonth(state, defaultDecisions, createRng(i))
-      const report = state.history[state.history.length - 1]
-      if (report.lifeEvents && report.lifeEvents.length > 0) {
-        sawLifeEvent = true
-      }
-      if (state.gameOver) break
-    }
-    expect(sawLifeEvent).toBe(true)
-  })
-})
-
 describe('nextMonth: partner relationship progression', () => {
   it('can take a player from single through cohabitation, marriage, and a child via discrete actions', () => {
     let state = freshState()

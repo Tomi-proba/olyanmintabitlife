@@ -1,9 +1,12 @@
 import { useState } from 'react'
-import { nextMonth } from '../engine/nextMonth'
+import { ALL_EVENTS } from '../content/events'
+import { advanceMonth } from '../engine/eventEngine'
 import { createRng } from '../engine/rng'
 import { type Decisions, type GameState, netWorth } from '../engine/state'
 import { CareerPanel } from './CareerPanel'
 import { CompanyPanel, type CompanyDecisions } from './CompanyPanel'
+import { EventCard } from './EventCard'
+import { FeedPanel } from './FeedPanel'
 import { HoldingPanel, type HoldingDecisions } from './HoldingPanel'
 import { InvestmentsPanel, type InvestmentDecisions } from './InvestmentsPanel'
 import { LifeSummaryPanel } from './LifeSummaryPanel'
@@ -83,13 +86,11 @@ export function Dashboard({ state, onStateChange }: Props) {
     }
   }
 
-  function advanceMonths(count: number) {
-    let current = state
-    for (let i = 0; i < count; i++) {
-      if (current.gameOver) break
-      current = nextMonth(current, decisions(), createRng(current.rngState))
-    }
-    onStateChange(current)
+  const hasPendingEvents = state.pendingEvents.length > 0
+
+  function handleAdvanceMonth() {
+    if (state.gameOver || hasPendingEvents) return
+    onStateChange(advanceMonth(state, decisions(), createRng(state.rngState), ALL_EVENTS))
   }
 
   const lastReport = state.history[state.history.length - 1]
@@ -106,6 +107,8 @@ export function Dashboard({ state, onStateChange }: Props) {
       </header>
 
       {state.gameOver && <LifeSummaryPanel state={state} />}
+
+      {hasPendingEvents && <EventCard state={state} onStateChange={onStateChange} />}
 
       <section className="stat-grid">
         <div className="stat-card">
@@ -159,14 +162,14 @@ export function Dashboard({ state, onStateChange }: Props) {
           />
         </label>
         <div className="time-controls">
-          <button onClick={() => advanceMonths(1)} disabled={state.gameOver}>
+          <button onClick={handleAdvanceMonth} disabled={state.gameOver || hasPendingEvents}>
             Következő hónap
           </button>
-          <button onClick={() => advanceMonths(12)} disabled={state.gameOver}>
-            Ugrás 1 évet
-          </button>
+          {hasPendingEvents && <span className="warning-text">Előbb döntsd el a fenti eseményt.</span>}
         </div>
       </section>
+
+      <FeedPanel state={state} />
 
       <section className="chart-section">
         <h3>Nettó vagyon alakulása</h3>
@@ -201,7 +204,6 @@ export function Dashboard({ state, onStateChange }: Props) {
             )}
             {lastReport.careerEvent && <li>Esemény: {lastReport.careerEvent}</li>}
             {lastReport.saasEvent && <li>Esemény: {lastReport.saasEvent}</li>}
-            {lastReport.lifeEvents?.map((event, i) => <li key={`l${i}`}>Esemény: {event}</li>)}
             {lastReport.relationshipEvent && <li>Esemény: {lastReport.relationshipEvent}</li>}
             {lastReport.pensionStarted && <li>Esemény: Nyugdíjba mentél.</li>}
           </ul>

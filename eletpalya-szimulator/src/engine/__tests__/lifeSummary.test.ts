@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildLifeSummary } from '../lifeSummary'
-import type { GameDate, MonthlyReport } from '../state'
+import type { FeedEntry, GameDate, MonthlyReport } from '../state'
 
 function report(overrides: Partial<MonthlyReport> & { date: GameDate; age: number }): MonthlyReport {
   return {
@@ -60,12 +60,16 @@ describe('buildLifeSummary', () => {
     expect(buildLifeSummary(history).companyAutonomousDate).toEqual({ year: 2027, month: 1 })
   })
 
-  it('counts total life events across the history', () => {
+  it('counts total life events from the feed, not the monthly reports', () => {
     const history: MonthlyReport[] = [
-      report({ date: { year: 2026, month: 1 }, age: 21, lifeEvents: ['Betegség', 'NAV audit'] }),
+      report({ date: { year: 2026, month: 1 }, age: 21 }),
       report({ date: { year: 2026, month: 2 }, age: 21 }),
-      report({ date: { year: 2026, month: 3 }, age: 21, lifeEvents: ['Nagy megrendelés'] }),
     ]
-    expect(buildLifeSummary(history).totalLifeEventCount).toBe(3)
+    const feed: FeedEntry[] = [
+      { date: { year: 2026, month: 1 }, text: 'Betegség' },
+      { date: { year: 2026, month: 1 }, text: 'NAV audit' },
+      { date: { year: 2026, month: 2 }, text: 'Nagy megrendelés' },
+    ]
+    expect(buildLifeSummary(history, feed).totalLifeEventCount).toBe(3)
   })
 })

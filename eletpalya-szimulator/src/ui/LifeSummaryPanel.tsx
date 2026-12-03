@@ -7,7 +7,7 @@ type Props = {
 }
 
 export function LifeSummaryPanel({ state }: Props) {
-  const summary = buildLifeSummary(state.history)
+  const summary = buildLifeSummary(state.history, state.feed)
 
   return (
     <div className="life-summary-panel">

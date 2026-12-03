@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { MAX_AGE, SIMULATION_START_AGE } from '../../config/economy'
 import { MIN_FOUNDING_CAPITAL_HUF } from '../../config/company'
 import { TRADES } from '../../config/trades'
+import { ALL_EVENTS } from '../../content/events'
 import { canBecomeSoleTrader } from '../trade'
 import {
   foundCompanyAction,
@@ -10,6 +11,7 @@ import {
   startSoleTraderAction,
   startTradeTrainingAction,
 } from '../actions'
+import { advanceMonth, resolvePendingEventWithDefault } from '../eventEngine'
 import { nextMonth } from '../nextMonth'
 import { createRng } from '../rng'
 import { defaultDecisions, initialState, type Decisions, type GameState } from '../state'
@@ -156,6 +158,34 @@ describe('sanity playthrough: csak befektet (career income, heavy ETF/bond inves
     assertHistoryStaysSane(state)
     expectRealisticMagnitude(state.finances.etfBalanceHuf)
     expectRealisticMagnitude(state.finances.governmentBonds)
+    expectRealisticMagnitude(state.history[state.history.length - 1].netWorthHuf)
+  })
+})
+
+describe('sanity playthrough: with the live event system engaged', () => {
+  it('runs the full 21-80 horizon through advanceMonth + the real event library, auto-resolving every pending event with its default choice', () => {
+    let state = startCorporateCareerAction(
+      initialState({
+        netMonthlyIncomeHuf: 0,
+        weeklyHours: 0,
+        startingSavingsHuf: 5_000_000,
+        monthsUntilGraduation: 0,
+        seed: 4,
+      }),
+    )
+    for (let i = 1; i <= TOTAL_MONTHS; i++) {
+      state = advanceMonth(state, defaultDecisions, createRng(i), ALL_EVENTS)
+      let guard = 0
+      while (state.pendingEvents.length > 0 && guard < 10) {
+        state = resolvePendingEventWithDefault(state, state.pendingEvents[0].instanceId, ALL_EVENTS)
+        guard++
+      }
+      if (state.gameOver) break
+    }
+    expect(state.gameOver).toBe(true)
+    assertHistoryStaysSane(state)
+    expect(state.pendingEvents).toHaveLength(0)
+    expect(state.feed.length).toBeGreaterThan(0)
     expectRealisticMagnitude(state.history[state.history.length - 1].netWorthHuf)
   })
 })

@@ -2,7 +2,6 @@ import { GOVERNMENT_BOND_ANNUAL_RATE, MAX_AGE, RETIREMENT_AGE } from '../config/
 import { CHILD_MONTHLY_COST_HUF } from '../config/family'
 import { advanceCorporateCareer, careerStateToCareerLike } from './career'
 import { advanceCompanyMonth, type CompanyState } from './company'
-import { evaluateMonthlyEvents } from './events'
 import { advanceInvestments } from './investments'
 import { advanceMacroRatesAnnually } from './macro'
 import { advanceLoanMonth, prepayLoan, type Loan } from './mortgage'
@@ -268,21 +267,7 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
   const childrenMonthlyCostHuf = (relationship?.childrenCount ?? 0) * CHILD_MONTHLY_COST_HUF
 
   const activeIncomeThisMonthHuf = career.netMonthlyIncomeHuf + tradeResult.tradeIncomeHuf + saasResult.netIncomeHuf
-  const eventsResult = evaluateMonthlyEvents(
-    {
-      age: state.age,
-      energy: wellbeing.energy,
-      activeIncomeThisMonthHuf,
-      isSoleTrader: trade?.stage === 'vallalkozo',
-      soleTraderReputationScore: trade?.stage === 'vallalkozo' ? trade.reputationScore : 0,
-      personalPropertyCount: properties.filter((p) => p.ownerType === 'personal').length,
-    },
-    rng,
-  )
-  const energy = Math.max(0, Math.min(100, wellbeing.energy + eventsResult.energyDelta))
-
-  const lifeEvents = [...eventsResult.log]
-  if (relationshipResult.event) lifeEvents.push(relationshipResult.event)
+  const energy = wellbeing.energy
 
   const rentalIncomeNetOfTaxHuf = personalRentalIncomeHuf - personalSzjaOnRentHuf
   const propertyCostsAndDebtServiceHuf =
@@ -295,11 +280,7 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
   // below - counting it again in incomeHuf would double it.
   const passiveIncomeHuf = bondInterestHuf + (dividendNetHuf ?? 0) + (holdingDividendNetHuf ?? 0) + rentalIncomeNetOfTaxHuf
   const incomeHuf =
-    activeIncomeHuf +
-    (dividendNetHuf ?? 0) +
-    (holdingDividendNetHuf ?? 0) +
-    rentalIncomeNetOfTaxHuf +
-    eventsResult.cashDeltaHuf
+    activeIncomeHuf + (dividendNetHuf ?? 0) + (holdingDividendNetHuf ?? 0) + rentalIncomeNetOfTaxHuf
   const livingCostHuf = state.livingCostHuf
   const investmentContributionsHuf = etfContributionHuf + tbszContributionHuf
   const otherLifeCostsHuf = childrenMonthlyCostHuf + relationshipResult.breakupCostHuf
@@ -376,7 +357,6 @@ export function nextMonth(state: GameState, decisions: Decisions, rng: Rng): Gam
     relationshipScore: wellbeing.relationship,
     overageHours: wellbeing.overageHours || undefined,
     relationshipEvent: relationshipResult.event,
-    lifeEvents: lifeEvents.length > 0 ? lifeEvents : undefined,
     pensionStarted: pensionStarted || undefined,
     activeIncomeHuf,
     passiveIncomeHuf,

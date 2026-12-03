@@ -152,6 +152,7 @@ button:disabled {
 
 .time-controls {
   display: flex;
+  align-items: center;
   gap: 10px;
 }
 
@@ -163,6 +164,82 @@ button:disabled {
   padding: 16px 20px;
   margin-bottom: 16px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.event-card {
+  background: #fffbeb;
+  border: 2px solid #f59e0b;
+  border-radius: 12px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.event-text {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.event-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.event-choices button {
+  cursor: pointer;
+  border: 1px solid #f59e0b;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  background: white;
+  color: #92400e;
+  text-align: left;
+}
+
+.event-choices button:hover {
+  background: #fef3c7;
+}
+
+.event-queue-note {
+  margin: 0;
+  font-size: 12px;
+  color: #92400e;
+}
+
+.feed-panel {
+  background: white;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.feed-panel ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.feed-panel li {
+  font-size: 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.feed-date {
+  color: #6b7280;
+  font-size: 12px;
+  margin-right: 6px;
 }
 
 .chart-empty {

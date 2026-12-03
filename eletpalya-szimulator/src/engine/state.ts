@@ -73,11 +73,41 @@ export type MonthlyReport = {
   relationshipScore?: number
   overageHours?: number
   relationshipEvent?: string
-  lifeEvents?: string[] // illness, NAV audit, big order, special assessment, ...
   pensionStarted?: boolean
   activeIncomeHuf?: number
   passiveIncomeHuf?: number
   companyAutonomyAvg?: number
+}
+
+// --- Élő eseményrendszer (lásd engine/eventEngine.ts és src/content/events) ---
+
+export type FeedEntry = {
+  date: GameDate
+  text: string
+}
+
+export type PendingEventChoice = {
+  id: string
+  label: string
+}
+
+// Egy adott hónapra legenerált, de még el nem döntött esemény - a szöveg a
+// generáláskor "befagy", hogy a játékos döntéséig ne változzon a megjelenő
+// szöveg, még ha közben más mezők a state-ben változnának is.
+export type PendingEventInstance = {
+  instanceId: string
+  eventId: string
+  text: string
+  choices: PendingEventChoice[]
+}
+
+// Egy korábbi döntés által beütemezett, későbbi hónapban kiváltandó
+// folytatás (eseménylánc) - amikor a dueDate eléri az aktuális dátumot,
+// egy új PendingEventInstance-t generál ugyanabból az eventId-ból.
+export type ScheduledEffect = {
+  instanceId: string
+  eventId: string
+  dueDate: GameDate
 }
 
 export type GameState = {
@@ -109,6 +139,16 @@ export type GameState = {
   pensionHuf?: number
   history: MonthlyReport[]
   gameOver: boolean
+  // Élő eseményrendszer állapota.
+  pendingEvents: PendingEventInstance[]
+  scheduledEffects: ScheduledEffect[]
+  // Könnyűsúlyú "emlékezet" - esemény-választások által beállított címkék,
+  // amiket más események feltételként nézhetnek (pl. 'segitettel_befeknek').
+  eventFlags: string[]
+  // eventId -> mikor futott le legutóbb, hogy a cooldownMonths-ot be lehessen
+  // tartani.
+  eventCooldowns: Record<string, GameDate>
+  feed: FeedEntry[]
 }
 
 export type Decisions = {
@@ -196,6 +236,11 @@ export function initialState(inputs: NewGameInputs): GameState {
     isRetired: false,
     history: [],
     gameOver: false,
+    pendingEvents: [],
+    scheduledEffects: [],
+    eventFlags: [],
+    eventCooldowns: {},
+    feed: [],
   }
 }
 
