@@ -1,4 +1,5 @@
 import Phaser from 'phaser'
+import { ZOMBIE_TYPES } from '../data/zombies'
 
 // Every placeholder here is drawn under the same texture key a real sprite
 // sheet would use later (see each generator's doc comment). Swapping in real
@@ -8,10 +9,12 @@ import Phaser from 'phaser'
 export const TEXTURE_KEYS = {
   player: 'player',
   tileset: 'tiles',
+  bullet: 'bullet',
 } as const
 
 const PLAYER_SIZE = 32
 const TILE_SIZE = 16
+const BULLET_SIZE = 6
 
 // 32x32, facing "right" (0 rad) by default - a body square plus a small
 // nose wedge so rotation is readable at a glance. A real character sprite
@@ -55,7 +58,32 @@ function generateTilesetTexture(scene: Phaser.Scene): void {
   canvasTexture.refresh()
 }
 
+// A small circle per zombie type, sized/colored from data/zombies.ts so a
+// new zombie type never needs a new generator function - just a new
+// ZOMBIE_TYPES entry (and, eventually, a real sprite under the same key).
+function generateZombieTextures(scene: Phaser.Scene): void {
+  for (const zombieType of Object.values(ZOMBIE_TYPES)) {
+    const g = scene.add.graphics()
+    g.fillStyle(zombieType.colorHex, 1)
+    g.fillCircle(zombieType.sizePx / 2, zombieType.sizePx / 2, zombieType.sizePx / 2)
+    g.fillStyle(0x000000, 0.35)
+    g.fillCircle(zombieType.sizePx / 2, zombieType.sizePx / 2, zombieType.sizePx / 5)
+    g.generateTexture(zombieType.textureKey, zombieType.sizePx, zombieType.sizePx)
+    g.destroy()
+  }
+}
+
+function generateBulletTexture(scene: Phaser.Scene): void {
+  const g = scene.add.graphics()
+  g.fillStyle(0xfff6b0, 1)
+  g.fillCircle(BULLET_SIZE / 2, BULLET_SIZE / 2, BULLET_SIZE / 2)
+  g.generateTexture(TEXTURE_KEYS.bullet, BULLET_SIZE, BULLET_SIZE)
+  g.destroy()
+}
+
 export function generatePlaceholderTextures(scene: Phaser.Scene): void {
   generatePlayerTexture(scene)
   generateTilesetTexture(scene)
+  generateZombieTextures(scene)
+  generateBulletTexture(scene)
 }

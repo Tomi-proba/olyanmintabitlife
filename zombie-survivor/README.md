@@ -41,4 +41,17 @@ gazdagabb pálya csak ezt a JSON-t cseréli, kódmódosítás nem kell hozzá.
 - **1. fázis (kész)** - projekt setup, pixel art render, WASD mozgás,
   egér-célzás (a játékos a kurzor felé fordul), kamera-követés, tilemap
   falakkal és ütközéssel.
-- 2-7. fázis: tervezve, lásd a repo commit történetét.
+- **2. fázis (kész)** - lövés (bal klikk, `R` újratöltés, üres tárnál
+  automatikus újratöltés-kísérlet), egy fegyver (`data/weapons.ts`
+  `PISTOL`), három zombitípus (`data/zombies.ts`: alap/futó/tank),
+  hullámkezelés tiszta formulával (`data/waves.ts`
+  `getWaveComposition` - sosem fogy ki, csak nehezedik), egyszerű
+  rács-alapú A* pathfinding (`systems/Pathfinding.ts`) - a zombik nem
+  akadnak el a falaknál. HP/sebzés/kontakt-sérülékenységi ablak,
+  halál, minimális (nem végleges) game over állapot, élő HUD
+  (HP/tár/hullám/pontszám).
+  - Szándékosan NEM ebben a fázisban: több fegyver/fegyverváltás
+    (3. fázis), attachmentek (4. fázis), valódi HUD-scene/menük/
+    újrakezdés-gomb (5. fázis), juice/hangok (7. fázis) - a jelenlegi
+    game over csak egy beégetett szöveg, "frissítsd az oldalt".
+- 3-7. fázis: tervezve, lásd a repo commit történetét.
