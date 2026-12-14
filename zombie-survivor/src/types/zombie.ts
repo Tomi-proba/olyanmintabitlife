@@ -12,9 +12,10 @@ export type ZombieTypeConfig = {
   // unlock/upgrade shop would spend) - kept as its own field now so that
   // shop can tune the economy independently of score balance.
   moneyValue: number
-  textureKey: string
-  // Placeholder-sprite sizing only (see placeholderSprites.ts); a real
-  // sprite sheet makes this irrelevant.
-  sizePx: number
-  colorHex: number
+  // Frame name within the shared CHARACTERS_ATLAS_KEY atlas (see
+  // config/assets.ts) - all 3 types currently reuse the same pose,
+  // differentiated by colorTintHex/displayScale below.
+  frameName: string
+  colorTintHex: number
+  displayScale: number
 }

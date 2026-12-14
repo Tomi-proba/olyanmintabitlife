@@ -16,25 +16,75 @@ Belső felbontás 480×270, egész számú szorzóval felskálázva (`src/main.t
 `image-rendering: pixelated` - így a pixelek sosem mosódnak el, bármilyen
 ablakmérethez igazodva.
 
-## Placeholder grafika -> valódi sprite-ok
+## Grafika: valódi pixel art + egy maradék placeholder
 
-Minden grafika egyelőre kódból generált (`src/utils/placeholderSprites.ts`),
-de a textúrakulcsok (`player`, `tiles`) ugyanazok, amiket egy valódi sprite
-sheet/tileset-kép is használna. Egy valódi sprite becsatolása tehát:
+A játékos, a zombik és a tileset mostantól a Kenney "Topdown Shooter"
+csomagból jönnek (CC0, licenc: `public/assets/KENNEY_LICENSE.txt`) - lásd
+lejjebb a "Valódi pixel art" szekciót. Egyedül a **lövedék** maradt kódból
+generált placeholder (`src/utils/placeholderSprites.ts`) - egy sima pötty
+sosem igényelt volna valódi art-ot.
+
+A csere mechanizmusa (még mindig érvényes minta egy jövőbeli sprite-
+cseréhez, pl. ha az attachmentek is kapnak saját vizuális réteget):
 
 1. A képfájl bekerül egy `public/` alá eső mappába.
 2. `BootScene.preload()`-ban egy `this.load.image(...)` / `this.load.spritesheet(...)`
-   hívás tölti be ugyanazzal a kulccsal.
-3. `generatePlaceholderTextures(this)` hívása törölhető - minden más kód
-   (entitások, tilemap) változatlanul működik tovább.
+   / `this.load.atlasXML(...)` hívás tölti be ugyanazzal a kulccsal
+   (lásd `src/config/assets.ts` - minden textúra/frame kulcs központilag
+   itt van, nem szórt string-literálokban).
+3. Az entitások/tilemap kódja változatlan marad - csak a betöltött
+   textúra cserélődik.
 
 ## Tilemap
 
 `public/tilemaps/room1.json` egy kézzel írt, valódi Tiled JSON formátum
-(40×28 csempe, 16px/csempe). A "Walls" réteg egy `collides: true` egyéni
+(40×28 csempe, 32px/csempe). A "Walls" réteg egy `collides: true` egyéni
 property-vel van megjelölve - `GameScene` ez alapján, réteg-névtől
 függetlenül dönti el, melyik réteg kapjon Arcade physics ütközést. Egy új,
 gazdagabb pálya csak ezt a JSON-t cseréli, kódmódosítás nem kell hozzá.
+
+## Valódi pixel art (Kenney "Topdown Shooter", CC0)
+
+A placeholder-fázis (1-6. fázis) után a felhasználó jelezte, hogy a
+kódból generált síkszínű alakzatok élőben is pont olyan nyersek, mint a
+screenshotokon - ez explicit, szándékos állapot volt ("amíg nincsenek
+valódi sprite-ok..."), de a döntés az lett, hogy most, a 7. (polish)
+fázis előtt lecseréljük valódi, CC0 pixel art-ra:
+
+- Forrás: [kenney.nl/assets/top-down-shooter](https://kenney.nl/assets/top-down-shooter)
+  (Creative Commons Zero) - letöltve és becsatolva `public/assets/` alá.
+- **Karakterek**: egyetlen közös atlas (`spritesheet_characters.png` +
+  `.xml`, Starling/Sparrow XML formátum, `this.load.atlasXML`-lel
+  töltve) - a játékos a `survivor1_gun.png` frame-et használja, mindhárom
+  zombitípus ugyanazt a `zoimbie1_hold.png` frame-et, tintelve/méretezve
+  a `data/zombies.ts` `colorTintHex`/`displayScale` mezői szerint
+  (ugyanaz a data-vezérelt minta, mint a placeholder-köröknél volt).
+- **Tileset**: két kiválasztott csempe (fű = padló, narancs tömb = fal)
+  a csomag `PNG/Tiles/` mappájából, 32px-re kicsinyítve; `BootScene`
+  egyetlen, kódból összerakott vászon-textúrába fűzi őket (ugyanaz a
+  2-csempés elrendezés, amit korábban a placeholder tileset-generátor is
+  épített, csak most valódi képekből).
+- **Csempeméret 16→32px**: emiatt minden távolság-alapú konstans (fegyver
+  hatótáv/lövedéksebesség, játékos/zombi sebesség, torkolat-eltolás)
+  2×-re lett skálázva, hogy a játékérzet ne változzon a nagyobb
+  csempékhez képest.
+- **Forgás-konvenció**: a karakter-sprite-ok nyugalmi (rotation=0)
+  helyzete - kézzel kipróbálva (külön-külön pontosan jobbra/le/fel
+  célozva és ellenőrizve, melyik irányba mutat a fegyver) - **jobbra
+  néz**, ugyanúgy, mint a korábbi placeholder konvenció, így
+  `SPRITE_UP_FACING_OFFSET_RAD` (`src/config/assets.ts`) jelenleg 0 - a
+  név onnan maradt, hogy a sprite-lap gyors vizuális átnézete alapján
+  tévesen "felfelé nézőnek" tűnt, amíg az empirikus teszt meg nem
+  cáfolta.
+  - Fontos különbség a tűzeléshez: `Player.rotation` a MEGJELENÍTÉshez
+    tartozik (erre kerülne rá egy esetleges jövőbeli offset, ha egy
+    másik sprite tényleg másfelé nézne nyugalmi helyzetben); a lövés
+    iránya/szórása egy külön, `aimAngle` mezőből számol, hogy a két dolog
+    sosem csúszhasson szét.
+- A skin-tint (6. fázis) a valódi art természetes színein is működik
+  (`setTint`), de mivel ezeknek már van saját, jól kinéző alapszíne,
+  "nincs skin" esetén `clearTint()` fut (nem egy kényszerített
+  alapértelmezett tint, mint a fehér placeholder-textúrás trükknél).
 
 ## Fázisok állapota
 

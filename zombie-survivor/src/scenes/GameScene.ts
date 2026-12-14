@@ -7,10 +7,10 @@ import { buildGridFromLayer, type WalkGrid } from '../systems/Pathfinding'
 import { LocalStorageSaveStore } from '../systems/SaveSystem'
 import { WaveManager } from '../systems/WaveManager'
 import type { ZombieTypeId } from '../types/zombie'
-import { TEXTURE_KEYS } from '../utils/placeholderSprites'
+import { TILESET_KEY } from '../config/assets'
 import { HUDScene } from './HUDScene'
 
-const TILE_SIZE = 16
+const TILE_SIZE = 32
 const BULLET_POOL_SIZE = 60
 const EDGE_SPAWN_MARGIN_PX = TILE_SIZE * 1.5
 
@@ -45,7 +45,7 @@ export class GameScene extends Phaser.Scene {
 
     const map = this.make.tilemap({ key: 'room1' })
     this.map = map
-    const tileset = map.addTilesetImage('tiles', TEXTURE_KEYS.tileset)
+    const tileset = map.addTilesetImage('tiles', TILESET_KEY)
     if (!tileset) throw new Error('Nem sikerült a tileset-textúrát hozzárendelni a tilemaphez.')
 
     // Every layer in the Tiled JSON is created generically; a layer only

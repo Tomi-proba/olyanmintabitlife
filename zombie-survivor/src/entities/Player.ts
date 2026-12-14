@@ -1,20 +1,16 @@
 import Phaser from 'phaser'
+import { CHARACTERS_ATLAS_KEY, PLAYER_FRAME, SPRITE_UP_FACING_OFFSET_RAD } from '../config/assets'
 import { skinsFor } from '../data/skins'
 import { STARTER_LOADOUT } from '../data/weapons'
 import type { CosmeticLoadout } from '../systems/SaveSystem'
 import { computeFinalStats, type EquippedAttachments } from '../systems/WeaponStatsCalculator'
 import type { AttachmentSlotType } from '../types/attachment'
 import type { WeaponStats } from '../types/weapon'
-import { TEXTURE_KEYS } from '../utils/placeholderSprites'
 
-const PLAYER_SPEED_PX_PER_SEC = 120
+const PLAYER_SPEED_PX_PER_SEC = 240
 const PLAYER_MAX_HP = 100
 const CONTACT_INVULNERABILITY_MS = 500
-const MUZZLE_OFFSET_PX = 18
-// Applied via the same setTint() path as an equipped skin (see
-// applyPlayerSkinTint) - "no skin selected" is really just this default
-// tint, not an absence of one.
-const DEFAULT_PLAYER_TINT_HEX = 0x3b82f6
+const MUZZLE_OFFSET_PX = 28
 
 export type WasdKeys = {
   W: Phaser.Input.Keyboard.Key
@@ -61,9 +57,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   private playerSkinId: string | null = null
   private readonly weaponSkinIdByIndex: (string | null)[]
+  // The logical direction the player is aiming/firing - kept separate
+  // from `this.rotation`, which additionally carries
+  // SPRITE_UP_FACING_OFFSET_RAD so the (up-facing) character art visually
+  // points at the cursor. Bullets must fire along THIS angle, not the
+  // visually-offset `this.rotation`.
+  private aimAngle = 0
 
   constructor(scene: Phaser.Scene, x: number, y: number, cosmetics?: CosmeticLoadout) {
-    super(scene, x, y, TEXTURE_KEYS.player)
+    super(scene, x, y, CHARACTERS_ATLAS_KEY, PLAYER_FRAME)
     scene.add.existing(this)
     scene.physics.add.existing(this)
 
@@ -144,7 +146,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   private applyPlayerSkinTint(): void {
     const skin = this.playerSkinId ? skinsFor('player').find((s) => s.id === this.playerSkinId) : undefined
-    this.setTint(skin ? skin.placeholderTintHex : DEFAULT_PLAYER_TINT_HEX)
+    if (skin) this.setTint(skin.placeholderTintHex)
+    else this.clearTint()
   }
 
   // Called from GunsmithScene. Changing a weapon's loadout counts as
@@ -177,11 +180,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     body.setVelocity(velocity.x, velocity.y)
   }
 
-  // 0 rad in the placeholder texture points right, matching
-  // Phaser.Math.Angle.Between's convention - a real sprite sheet should
-  // keep its "facing right" frame at rotation 0 too.
   aimAt(worldX: number, worldY: number): void {
-    this.rotation = Phaser.Math.Angle.Between(this.x, this.y, worldX, worldY)
+    this.aimAngle = Phaser.Math.Angle.Between(this.x, this.y, worldX, worldY)
+    this.rotation = this.aimAngle + SPRITE_UP_FACING_OFFSET_RAD
   }
 
   switchToSlot(index: number): void {
@@ -290,7 +291,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   private buildShot(weapon: WeaponStats): FireResult {
     const spreadRad = Phaser.Math.DegToRad(weapon.spreadDeg)
-    const angle = this.rotation + Phaser.Math.FloatBetween(-spreadRad, spreadRad)
+    const angle = this.aimAngle + Phaser.Math.FloatBetween(-spreadRad, spreadRad)
     const x = this.x + Math.cos(angle) * MUZZLE_OFFSET_PX
     const y = this.y + Math.sin(angle) * MUZZLE_OFFSET_PX
     return {

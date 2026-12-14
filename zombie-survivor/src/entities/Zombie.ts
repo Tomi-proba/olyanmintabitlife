@@ -1,9 +1,10 @@
 import Phaser from 'phaser'
+import { CHARACTERS_ATLAS_KEY, SPRITE_UP_FACING_OFFSET_RAD } from '../config/assets'
 import { findPath, tileToWorldCenter, worldToTile, type WalkGrid } from '../systems/Pathfinding'
 import type { ZombieTypeConfig } from '../types/zombie'
 
 const REPATH_INTERVAL_MS = 600
-const WAYPOINT_ARRIVAL_PX = 6
+const WAYPOINT_ARRIVAL_PX = 10
 
 export class Zombie extends Phaser.Physics.Arcade.Sprite {
   hp: number
@@ -14,13 +15,15 @@ export class Zombie extends Phaser.Physics.Arcade.Sprite {
   private nextRepathAt = 0
 
   constructor(scene: Phaser.Scene, x: number, y: number, typeConfig: ZombieTypeConfig, grid: WalkGrid) {
-    super(scene, x, y, typeConfig.textureKey)
+    super(scene, x, y, CHARACTERS_ATLAS_KEY, typeConfig.frameName)
     this.typeConfig = typeConfig
     this.hp = typeConfig.maxHp
     this.grid = grid
 
     scene.add.existing(this)
     scene.physics.add.existing(this)
+    this.setScale(typeConfig.displayScale)
+    this.setTint(typeConfig.colorTintHex)
 
     const body = this.body as Phaser.Physics.Arcade.Body
     body.setSize(this.width * 0.7, this.height * 0.7)
@@ -56,6 +59,7 @@ export class Zombie extends Phaser.Physics.Arcade.Sprite {
 
     const steerTarget = this.path[0] ?? waypoint
     const angle = Phaser.Math.Angle.Between(this.x, this.y, steerTarget.x, steerTarget.y)
+    this.rotation = angle + SPRITE_UP_FACING_OFFSET_RAD
     body.setVelocity(
       Math.cos(angle) * this.typeConfig.speedPxPerSec,
       Math.sin(angle) * this.typeConfig.speedPxPerSec,
