@@ -1,12 +1,14 @@
 import type { WeaponStats } from '../types/weapon'
 
-// One weapon for phase 2. A real, multi-weapon, attachment-aware system
-// (data/attachments.ts, WeaponStatsCalculator) is phase 3-4 - this file
-// just has to exist and be the single source of weapon numbers so that
-// system has somewhere to grow into.
+// 4 weapons, one per required fire mode (single/auto/burst/shotgun) so
+// every mode actually gets exercised. Adding a 5th weapon (e.g. a sniper)
+// later is just a new entry here plus adding it to STARTER_LOADOUT -
+// nothing in Player/GameScene needs to change.
+
 export const PISTOL: WeaponStats = {
   id: 'pistol',
   name: 'Pisztoly',
+  category: 'pistol',
   damage: 18,
   fireRateRpm: 300,
   magazineSize: 12,
@@ -14,5 +16,58 @@ export const PISTOL: WeaponStats = {
   spreadDeg: 2,
   rangePx: 420,
   projectileSpeedPxPerSec: 520,
+  recoil: 0.15,
   fireMode: 'single',
 }
+
+export const SMG: WeaponStats = {
+  id: 'smg',
+  name: 'Géppisztoly',
+  category: 'smg',
+  damage: 9,
+  fireRateRpm: 720,
+  magazineSize: 30,
+  reloadTimeMs: 1400,
+  spreadDeg: 5,
+  rangePx: 320,
+  projectileSpeedPxPerSec: 560,
+  recoil: 0.25,
+  fireMode: 'auto',
+}
+
+export const RIFLE: WeaponStats = {
+  id: 'rifle',
+  name: 'Gépkarabély',
+  category: 'rifle',
+  damage: 22,
+  fireRateRpm: 180,
+  magazineSize: 24,
+  reloadTimeMs: 1800,
+  spreadDeg: 3,
+  rangePx: 480,
+  projectileSpeedPxPerSec: 620,
+  recoil: 0.4,
+  fireMode: 'burst',
+  burstCount: 3,
+  burstIntervalMs: 70,
+}
+
+export const SHOTGUN: WeaponStats = {
+  id: 'shotgun',
+  name: 'Sörétes',
+  category: 'shotgun',
+  damage: 7,
+  fireRateRpm: 70,
+  magazineSize: 6,
+  reloadTimeMs: 2200,
+  spreadDeg: 18,
+  rangePx: 220,
+  projectileSpeedPxPerSec: 500,
+  recoil: 0.7,
+  fireMode: 'shotgun',
+  pelletsPerShot: 8,
+}
+
+// No unlock/progression system yet (that's a later, separately scoped
+// feature) - the player simply starts with all of them equipped.
+export const STARTER_LOADOUT: WeaponStats[] = [PISTOL, SMG, RIFLE, SHOTGUN]

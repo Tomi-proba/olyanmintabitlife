@@ -54,4 +54,14 @@ gazdagabb pálya csak ezt a JSON-t cseréli, kódmódosítás nem kell hozzá.
     (3. fázis), attachmentek (4. fázis), valódi HUD-scene/menük/
     újrakezdés-gomb (5. fázis), juice/hangok (7. fázis) - a jelenlegi
     game over csak egy beégetett szöveg, "frissítsd az oldalt".
-- 3-7. fázis: tervezve, lásd a repo commit történetét.
+- **3. fázis (kész)** - adatvezérelt fegyverrendszer 4 fegyverrel, a
+  spec mind a 4 lövési módjával: Pisztoly (single), Géppisztoly (auto),
+  Gépkarabély (burst, 3 lövés/húzás), Sörétes (shotgun, 8 söréccel/lövés,
+  de csak 1 lőszer fogy/húzás). Fegyverváltás `1`-`4` vagy görgő -
+  minden fegyvernek saját, egymástól független tárállapota/töltése van
+  (váltás közben a háttérben tovább töltődik, ha épp az folyt).
+  - Még NEM ebben a fázisban: attachmentek/Gunsmith (4. fázis),
+    unlock/progresszió (külön, később ütemezett), valódi fegyver-
+    sprite-ok/vizuális váltás a karakteren (a placeholder grafika egyenlőre
+    nem különbözteti meg a fegyvereket vizuálisan - csak a HUD mutatja).
+- 4-7. fázis: tervezve, lásd a repo commit történetét.

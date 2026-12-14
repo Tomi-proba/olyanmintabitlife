@@ -1,6 +1,6 @@
 import Phaser from 'phaser'
 import { Bullet } from '../entities/Bullet'
-import { Player, type WasdKeys } from '../entities/Player'
+import { Player, type FireResult, type WasdKeys } from '../entities/Player'
 import { Zombie } from '../entities/Zombie'
 import { ZOMBIE_TYPES } from '../data/zombies'
 import { buildGridFromLayer, type WalkGrid } from '../systems/Pathfinding'
@@ -95,8 +95,21 @@ export class GameScene extends Phaser.Scene {
     this.wasdKeys = keyboard.addKeys('W,A,S,D') as unknown as WasdKeys
     keyboard.on('keydown-R', () => this.player.tryReload(this.time.now))
 
+    // Weapon switching: number keys for direct slot selection, wheel to
+    // cycle - both just call Player's own slot API, no weapon-specific
+    // code here. Phaser's dynamic keydown-* events use the KeyCodes enum
+    // NAMES for the digit row ('ONE', 'TWO', ...), not the digit
+    // characters themselves.
+    const DIGIT_KEY_NAMES = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE']
+    for (let i = 0; i < this.player.weapons.length && i < DIGIT_KEY_NAMES.length; i++) {
+      keyboard.on(`keydown-${DIGIT_KEY_NAMES[i]}`, () => this.player.switchToSlot(i))
+    }
+    this.input.on('wheel', (_pointer: unknown, _go: unknown, _dx: number, deltaY: number) => {
+      this.player.cycleWeapon(deltaY > 0 ? 1 : -1)
+    })
+
     this.input.on('pointerdown', () => {
-      if (this.player.weapon.fireMode === 'single') this.fire(this.time.now)
+      this.spawnBullets(this.player.firePressed(this.time.now))
     })
 
     this.waveManager = new WaveManager(this.time.now)
@@ -114,13 +127,13 @@ export class GameScene extends Phaser.Scene {
     if (this.isGameOver) return
 
     this.player.updateMovement(this.wasdKeys)
-    this.player.updateReload(time)
+    this.spawnBullets(this.player.updateBurstAndReload(time))
 
     const worldPoint = this.input.activePointer.positionToCamera(this.cameras.main) as Phaser.Math.Vector2
     this.player.aimAt(worldPoint.x, worldPoint.y)
 
     if (this.player.weapon.fireMode === 'auto' && this.input.activePointer.isDown) {
-      this.fire(time)
+      this.spawnBullets(this.player.fireHeld(time))
     }
 
     for (const zombieObj of this.zombies.getChildren()) {
@@ -139,13 +152,12 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private fire(time: number): void {
-    const shot = this.player.tryFire(time)
-    if (!shot) return
-
-    const bullet = this.bullets.get() as Bullet | null
-    if (!bullet) return
-    bullet.fire(shot.x, shot.y, shot.angle, shot.projectileSpeedPxPerSec, shot.damage, shot.rangePx)
+  private spawnBullets(shots: FireResult[]): void {
+    for (const shot of shots) {
+      const bullet = this.bullets.get() as Bullet | null
+      if (!bullet) continue
+      bullet.fire(shot.x, shot.y, shot.angle, shot.projectileSpeedPxPerSec, shot.damage, shot.rangePx)
+    }
   }
 
   private spawnZombie(typeId: ZombieTypeId): void {
@@ -187,9 +199,11 @@ export class GameScene extends Phaser.Scene {
 
   private updateHud(): void {
     const reloadNote = this.player.isReloading ? ' (töltés...)' : ''
+    const weaponSlotNumber = this.player.weapons.indexOf(this.player.weapon) + 1
     this.hudText.setText(
       [
         `HP: ${Math.ceil(this.player.hp)}/${this.player.maxHp}`,
+        `[${weaponSlotNumber}] ${this.player.weapon.name}`,
         `Tár: ${this.player.ammoInMagazine}/${this.player.weapon.magazineSize}${reloadNote}`,
         `Hullám: ${this.waveManager.waveNumber}`,
         `Pontszám: ${this.score}`,
