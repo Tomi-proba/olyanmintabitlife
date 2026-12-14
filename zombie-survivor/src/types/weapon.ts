@@ -1,3 +1,5 @@
+import type { AttachmentSlotType } from './attachment'
+
 export type FireMode = 'single' | 'auto' | 'burst' | 'shotgun'
 export type WeaponCategory = 'pistol' | 'smg' | 'rifle' | 'shotgun' | 'sniper'
 
@@ -5,6 +7,8 @@ export type WeaponStats = {
   id: string
   name: string
   category: WeaponCategory
+  // Not every weapon has every slot - see data/weapons.ts.
+  availableSlots: AttachmentSlotType[]
   // Per-projectile damage - for 'shotgun' this is PER PELLET, so a shot's
   // total potential damage is damage * pelletsPerShot.
   damage: number

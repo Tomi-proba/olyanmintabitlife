@@ -1,5 +1,7 @@
 import Phaser from 'phaser'
 import { STARTER_LOADOUT } from '../data/weapons'
+import { computeFinalStats, type EquippedAttachments } from '../systems/WeaponStatsCalculator'
+import type { AttachmentSlotType } from '../types/attachment'
 import type { WeaponStats } from '../types/weapon'
 import { TEXTURE_KEYS } from '../utils/placeholderSprites'
 
@@ -40,10 +42,14 @@ type BurstState = {
 export class Player extends Phaser.Physics.Arcade.Sprite {
   hp = PLAYER_MAX_HP
   readonly maxHp = PLAYER_MAX_HP
+  // Base stats, as configured in data/weapons.ts - never mutated.
+  // GunsmithScene reads these directly for availableSlots / stock stats;
+  // all gameplay numbers go through effectiveWeaponAt() instead.
   readonly weapons: WeaponStats[]
 
   private currentWeaponIndex = 0
   private readonly slots: SlotState[]
+  private readonly equippedAttachments: EquippedAttachments[]
   private burstState: BurstState | null = null
   private invulnerableUntil = 0
 
@@ -57,6 +63,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     body.setCollideWorldBounds(true)
 
     this.weapons = STARTER_LOADOUT
+    this.equippedAttachments = this.weapons.map(() => ({}))
     this.slots = this.weapons.map((weapon) => ({
       ammoInMagazine: weapon.magazineSize,
       isReloading: false,
@@ -65,8 +72,21 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }))
   }
 
+  // Base stats + currently equipped attachments, resolved - this is what
+  // every gameplay number (firing, HUD, reload) should read.
+  effectiveWeaponAt(index: number): WeaponStats {
+    return computeFinalStats(this.weapons[index], this.equippedAttachments[index])
+  }
+
   get weapon(): WeaponStats {
-    return this.weapons[this.currentWeaponIndex]
+    return this.effectiveWeaponAt(this.currentWeaponIndex)
+  }
+
+  // Not the same thing as `weapons.indexOf(weapon)` - computeFinalStats()
+  // returns a freshly-built object each call, so reference lookup would
+  // never match.
+  get currentWeaponSlot(): number {
+    return this.currentWeaponIndex
   }
 
   get ammoInMagazine(): number {
@@ -75,6 +95,26 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   get isReloading(): boolean {
     return this.slots[this.currentWeaponIndex].isReloading
+  }
+
+  getEquippedAttachments(weaponIndex: number): EquippedAttachments {
+    return this.equippedAttachments[weaponIndex]
+  }
+
+  // Called from GunsmithScene. Changing a weapon's loadout counts as
+  // re-racking it - ammo resets to the new effective magazine size and
+  // any in-progress reload/burst for it is cancelled, which sidesteps the
+  // edge case of ammo exceeding a just-shrunk magazine.
+  setAttachment(weaponIndex: number, slot: AttachmentSlotType, attachmentId: string | undefined): void {
+    const equipped = this.equippedAttachments[weaponIndex]
+    if (attachmentId) equipped[slot] = attachmentId
+    else delete equipped[slot]
+
+    const slotState = this.slots[weaponIndex]
+    slotState.ammoInMagazine = this.effectiveWeaponAt(weaponIndex).magazineSize
+    slotState.isReloading = false
+    slotState.nextFireAvailableAt = 0
+    if (this.burstState?.slotIndex === weaponIndex) this.burstState = null
   }
 
   updateMovement(keys: WasdKeys): void {
@@ -167,10 +207,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   // slot, not just the active one, so switching away from a reloading gun
   // doesn't pause it).
   updateBurstAndReload(time: number): FireResult[] {
-    for (const [i, slot] of this.slots.entries()) {
+    for (let i = 0; i < this.slots.length; i++) {
+      const slot = this.slots[i]
       if (slot.isReloading && time >= slot.reloadCompleteAt) {
         slot.isReloading = false
-        slot.ammoInMagazine = this.weapons[i].magazineSize
+        slot.ammoInMagazine = this.effectiveWeaponAt(i).magazineSize
       }
     }
 
@@ -178,7 +219,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const burst = this.burstState
     if (burst && time >= burst.nextShotAt) {
       const slot = this.slots[burst.slotIndex]
-      const weapon = this.weapons[burst.slotIndex]
+      const weapon = this.effectiveWeaponAt(burst.slotIndex)
       if (slot.ammoInMagazine > 0 && !slot.isReloading) {
         slot.ammoInMagazine -= 1
         results.push(this.buildShot(weapon))

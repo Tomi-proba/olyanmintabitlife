@@ -94,6 +94,7 @@ export class GameScene extends Phaser.Scene {
     if (!keyboard) throw new Error('A billentyűzet-bemenet nem elérhető ebben a környezetben.')
     this.wasdKeys = keyboard.addKeys('W,A,S,D') as unknown as WasdKeys
     keyboard.on('keydown-R', () => this.player.tryReload(this.time.now))
+    keyboard.on('keydown-G', () => this.openGunsmith())
 
     // Weapon switching: number keys for direct slot selection, wheel to
     // cycle - both just call Player's own slot API, no weapon-specific
@@ -152,6 +153,12 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private openGunsmith(): void {
+    if (this.isGameOver) return
+    this.scene.pause('Game')
+    this.scene.launch('Gunsmith', { player: this.player })
+  }
+
   private spawnBullets(shots: FireResult[]): void {
     for (const shot of shots) {
       const bullet = this.bullets.get() as Bullet | null
@@ -199,7 +206,7 @@ export class GameScene extends Phaser.Scene {
 
   private updateHud(): void {
     const reloadNote = this.player.isReloading ? ' (töltés...)' : ''
-    const weaponSlotNumber = this.player.weapons.indexOf(this.player.weapon) + 1
+    const weaponSlotNumber = this.player.currentWeaponSlot + 1
     this.hudText.setText(
       [
         `HP: ${Math.ceil(this.player.hp)}/${this.player.maxHp}`,
@@ -207,6 +214,7 @@ export class GameScene extends Phaser.Scene {
         `Tár: ${this.player.ammoInMagazine}/${this.player.weapon.magazineSize}${reloadNote}`,
         `Hullám: ${this.waveManager.waveNumber}`,
         `Pontszám: ${this.score}`,
+        'G: Gunsmith',
       ].join('   '),
     )
   }

@@ -64,4 +64,22 @@ gazdagabb pálya csak ezt a JSON-t cseréli, kódmódosítás nem kell hozzá.
     unlock/progresszió (külön, később ütemezett), valódi fegyver-
     sprite-ok/vizuális váltás a karakteren (a placeholder grafika egyenlőre
     nem különbözteti meg a fegyvereket vizuálisan - csak a HUD mutatja).
-- 4-7. fázis: tervezve, lásd a repo commit történetét.
+- **4. fázis (kész)** - attachment rendszer + Gunsmith képernyő.
+  `types/attachment.ts` + `data/attachments.ts`: 5 slottípus (cső/
+  irányzék/alsó/tár/tus), 12 attachment, mindegyik valós tradeoff-fal.
+  Fegyverenként eltérő `availableSlots` (`data/weapons.ts`) - "nem
+  minden fegyveren van minden slot". `systems/WeaponStatsCalculator.ts`
+  `computeFinalStats()`: az egyetlen hely, ami alap stat + felszerelt
+  attachment-módosítókat összead/szoroz - ezt hívja a HUD, a tűzelési
+  logika és a Gunsmith is, úgyhogy sosem futhatnak szét egymástól.
+  `G` billentyű nyitja/zárja a Gunsmith-et (szünetelteti a `Game`
+  scene-t); a fegyver nagyban látszik (egyelőre placeholder téglalap),
+  slotokra kattintva ciklikusan váltogatható az attachment, mellette a
+  statok élőben zöld/piros színnel (jobb/rosszabb a alap stathoz
+  képest). Fegyverenként független attachment-állapot és lőszertár;
+  attachment-váltás újratölti a tárat az új effektív kapacitásra.
+  - Még NEM ebben a fázisban: valódi sprite-rétegezés az attachmentekhez
+    (a vizuális "csatlakozási pontok" csak akkor van értelme, ha van
+    valódi fegyver-sprite - ezt a skin-architektúra, 6. fázis idejére
+    halasztottam), unlock/progresszió (minden attachment elérhető most).
+- 5-7. fázis: tervezve, lásd a repo commit történetét.
