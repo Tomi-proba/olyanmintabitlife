@@ -1,5 +1,7 @@
 import Phaser from 'phaser'
+import { skinsFor } from '../data/skins'
 import { STARTER_LOADOUT } from '../data/weapons'
+import type { CosmeticLoadout } from '../systems/SaveSystem'
 import { computeFinalStats, type EquippedAttachments } from '../systems/WeaponStatsCalculator'
 import type { AttachmentSlotType } from '../types/attachment'
 import type { WeaponStats } from '../types/weapon'
@@ -9,6 +11,10 @@ const PLAYER_SPEED_PX_PER_SEC = 120
 const PLAYER_MAX_HP = 100
 const CONTACT_INVULNERABILITY_MS = 500
 const MUZZLE_OFFSET_PX = 18
+// Applied via the same setTint() path as an equipped skin (see
+// applyPlayerSkinTint) - "no skin selected" is really just this default
+// tint, not an absence of one.
+const DEFAULT_PLAYER_TINT_HEX = 0x3b82f6
 
 export type WasdKeys = {
   W: Phaser.Input.Keyboard.Key
@@ -53,7 +59,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private burstState: BurstState | null = null
   private invulnerableUntil = 0
 
-  constructor(scene: Phaser.Scene, x: number, y: number) {
+  private playerSkinId: string | null = null
+  private readonly weaponSkinIdByIndex: (string | null)[]
+
+  constructor(scene: Phaser.Scene, x: number, y: number, cosmetics?: CosmeticLoadout) {
     super(scene, x, y, TEXTURE_KEYS.player)
     scene.add.existing(this)
     scene.physics.add.existing(this)
@@ -70,6 +79,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       reloadCompleteAt: 0,
       nextFireAvailableAt: 0,
     }))
+
+    this.playerSkinId = cosmetics?.playerSkinId ?? null
+    this.weaponSkinIdByIndex = this.weapons.map((weapon) => cosmetics?.weaponSkinIdByWeaponId[weapon.id] ?? null)
+    this.applyPlayerSkinTint()
   }
 
   // Base stats + currently equipped attachments, resolved - this is what
@@ -99,6 +112,39 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   getEquippedAttachments(weaponIndex: number): EquippedAttachments {
     return this.equippedAttachments[weaponIndex]
+  }
+
+  getPlayerSkinId(): string | null {
+    return this.playerSkinId
+  }
+
+  setPlayerSkin(skinId: string | null): void {
+    this.playerSkinId = skinId
+    this.applyPlayerSkinTint()
+  }
+
+  getWeaponSkinId(weaponIndex: number): string | null {
+    return this.weaponSkinIdByIndex[weaponIndex] ?? null
+  }
+
+  setWeaponSkin(weaponIndex: number, skinId: string | null): void {
+    this.weaponSkinIdByIndex[weaponIndex] = skinId
+  }
+
+  // What GunsmithScene writes back to the SaveStore after any cosmetic
+  // change - Player is the single source of truth for the currently
+  // equipped cosmetics while the game is running.
+  getCosmeticLoadout(): CosmeticLoadout {
+    const weaponSkinIdByWeaponId: Record<string, string | null> = {}
+    this.weapons.forEach((weapon, i) => {
+      weaponSkinIdByWeaponId[weapon.id] = this.weaponSkinIdByIndex[i]
+    })
+    return { playerSkinId: this.playerSkinId, weaponSkinIdByWeaponId }
+  }
+
+  private applyPlayerSkinTint(): void {
+    const skin = this.playerSkinId ? skinsFor('player').find((s) => s.id === this.playerSkinId) : undefined
+    this.setTint(skin ? skin.placeholderTintHex : DEFAULT_PLAYER_TINT_HEX)
   }
 
   // Called from GunsmithScene. Changing a weapon's loadout counts as

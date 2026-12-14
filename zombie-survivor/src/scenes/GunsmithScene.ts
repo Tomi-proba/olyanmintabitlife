@@ -1,8 +1,11 @@
 import Phaser from 'phaser'
 import { attachmentsForSlot } from '../data/attachments'
+import { skinsFor } from '../data/skins'
 import type { Player } from '../entities/Player'
+import { LocalStorageSaveStore } from '../systems/SaveSystem'
 import { computeFinalStats } from '../systems/WeaponStatsCalculator'
 import { ATTACHMENT_SLOT_LABELS, type AttachmentSlotType } from '../types/attachment'
+import { SKIN_RARITY_COLORS } from '../types/skin'
 import type { WeaponStats } from '../types/weapon'
 
 type StatRow = {
@@ -89,6 +92,31 @@ export class GunsmithScene extends Phaser.Scene {
     this.redraw()
   }
 
+  private cycleWeaponSkin(): void {
+    const weapon = this.player.weapons[this.selectedWeaponIndex]
+    const options = skinsFor('weapon', weapon.id)
+    const current = this.player.getWeaponSkinId(this.selectedWeaponIndex)
+    const currentIndex = current ? options.findIndex((s) => s.id === current) : -1
+    const nextIndex = currentIndex + 1
+    this.player.setWeaponSkin(this.selectedWeaponIndex, nextIndex >= options.length ? null : options[nextIndex].id)
+    this.saveCosmetics()
+    this.redraw()
+  }
+
+  private cyclePlayerSkin(): void {
+    const options = skinsFor('player')
+    const current = this.player.getPlayerSkinId()
+    const currentIndex = current ? options.findIndex((s) => s.id === current) : -1
+    const nextIndex = currentIndex + 1
+    this.player.setPlayerSkin(nextIndex >= options.length ? null : options[nextIndex].id)
+    this.saveCosmetics()
+    this.redraw()
+  }
+
+  private saveCosmetics(): void {
+    new LocalStorageSaveStore().saveCosmeticLoadout(this.player.getCosmeticLoadout())
+  }
+
   private buildStatRows(base: WeaponStats, final: WeaponStats): StatRow[] {
     return [
       { label: 'Sebzés', baseValue: base.damage, finalValue: final.damage, format: (n) => n.toFixed(1), higherIsBetter: true },
@@ -136,9 +164,13 @@ export class GunsmithScene extends Phaser.Scene {
     const equipped = this.player.getEquippedAttachments(this.selectedWeaponIndex)
     const finalWeapon = computeFinalStats(baseWeapon, equipped)
 
-    // Big weapon placeholder - a real sprite-layer render (base + skin +
-    // attachments) is phase 6's job once there's actual art to layer.
-    const box = this.add.rectangle(70, 68, 110, 44, 0x3b82f6)
+    // Big weapon placeholder, tinted by the equipped weapon skin (if any)
+    // - the real sprite-layer render (base sprite -> skin -> attachment
+    // sprites) is only meaningful once there's actual art to layer, so
+    // this placeholder tint is the stand-in until then.
+    const weaponSkinId = this.player.getWeaponSkinId(this.selectedWeaponIndex)
+    const weaponSkin = weaponSkinId ? skinsFor('weapon', baseWeapon.id).find((s) => s.id === weaponSkinId) : undefined
+    const box = this.add.rectangle(70, 68, 110, 44, weaponSkin?.placeholderTintHex ?? 0x3b82f6)
     box.setStrokeStyle(2, 0xffffff)
     this.dynamicContainer.add(box)
     const nameText = this.add.text(70, 98, baseWeapon.name, {
@@ -164,6 +196,27 @@ export class GunsmithScene extends Phaser.Scene {
       this.dynamicContainer.add(row)
       slotY += 13
     }
+
+    slotY += 4
+    const weaponSkinRow = this.add.text(145, slotY, `Fegyver skin: ${weaponSkin?.name ?? 'Nincs'}`, {
+      fontFamily: 'monospace',
+      fontSize: '9px',
+      color: weaponSkin ? SKIN_RARITY_COLORS[weaponSkin.rarity] : '#ffffff',
+    })
+    weaponSkinRow.setInteractive({ useHandCursor: true })
+    weaponSkinRow.on('pointerdown', () => this.cycleWeaponSkin())
+    this.dynamicContainer.add(weaponSkinRow)
+
+    const playerSkinId = this.player.getPlayerSkinId()
+    const playerSkin = playerSkinId ? skinsFor('player').find((s) => s.id === playerSkinId) : undefined
+    const playerSkinRow = this.add.text(145, slotY + 13, `Játékos skin: ${playerSkin?.name ?? 'Nincs'}`, {
+      fontFamily: 'monospace',
+      fontSize: '9px',
+      color: playerSkin ? SKIN_RARITY_COLORS[playerSkin.rarity] : '#ffffff',
+    })
+    playerSkinRow.setInteractive({ useHandCursor: true })
+    playerSkinRow.on('pointerdown', () => this.cyclePlayerSkin())
+    this.dynamicContainer.add(playerSkinRow)
 
     let statY = 128
     for (const row of this.buildStatRows(baseWeapon, finalWeapon)) {

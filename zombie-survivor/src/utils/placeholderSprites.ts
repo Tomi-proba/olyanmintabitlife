@@ -20,15 +20,23 @@ const BULLET_SIZE = 6
 // nose wedge so rotation is readable at a glance. A real character sprite
 // sheet should keep the same convention (0 rad = facing right) so
 // Player.ts's rotation code needs no changes.
+//
+// Drawn near-white rather than in the "default" blue: Player.ts applies
+// a skin color via setTint(), which MULTIPLIES against the texture's own
+// pixels - tinting a white base produces the exact skin color cleanly,
+// while tinting an already-blue base would have muddied every skin
+// (including the untinted default, which Player.ts applies as a tint
+// too) into some blue-mixed result.
 function generatePlayerTexture(scene: Phaser.Scene): void {
   const g = scene.add.graphics()
-  g.fillStyle(0x3b82f6, 1)
+  g.fillStyle(0xffffff, 1)
   g.fillRect(0, 0, PLAYER_SIZE, PLAYER_SIZE)
-  g.fillStyle(0x1d4ed8, 1)
+  g.fillStyle(0xd1d5db, 1)
   g.fillRect(0, 0, PLAYER_SIZE, 4)
   g.fillRect(0, PLAYER_SIZE - 4, PLAYER_SIZE, 4)
-  // Nose wedge pointing right, marks facing direction.
-  g.fillStyle(0xfde047, 1)
+  // Nose wedge pointing right, marks facing direction - kept darker than
+  // the body so it stays readable as an accent under any tint.
+  g.fillStyle(0x4b5563, 1)
   g.fillTriangle(PLAYER_SIZE - 10, PLAYER_SIZE / 2 - 6, PLAYER_SIZE - 10, PLAYER_SIZE / 2 + 6, PLAYER_SIZE - 2, PLAYER_SIZE / 2)
   g.generateTexture(TEXTURE_KEYS.player, PLAYER_SIZE, PLAYER_SIZE)
   g.destroy()

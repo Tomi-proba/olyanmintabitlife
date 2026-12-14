@@ -4,6 +4,7 @@ import { Player, type FireResult, type WasdKeys } from '../entities/Player'
 import { Zombie } from '../entities/Zombie'
 import { ZOMBIE_TYPES } from '../data/zombies'
 import { buildGridFromLayer, type WalkGrid } from '../systems/Pathfinding'
+import { LocalStorageSaveStore } from '../systems/SaveSystem'
 import { WaveManager } from '../systems/WaveManager'
 import type { ZombieTypeId } from '../types/zombie'
 import { TEXTURE_KEYS } from '../utils/placeholderSprites'
@@ -69,7 +70,8 @@ export class GameScene extends Phaser.Scene {
 
     const spawnX = map.widthInPixels / 2
     const spawnY = map.heightInPixels / 2
-    this.player = new Player(this, spawnX, spawnY)
+    const cosmetics = new LocalStorageSaveStore().loadCosmeticLoadout()
+    this.player = new Player(this, spawnX, spawnY, cosmetics)
 
     this.bullets = this.physics.add.group({ classType: Bullet, maxSize: BULLET_POOL_SIZE, runChildUpdate: true })
     this.zombies = this.physics.add.group({ runChildUpdate: false })

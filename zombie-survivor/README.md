@@ -101,4 +101,30 @@ gazdagabb pálya csak ezt a JSON-t cseréli, kódmódosítás nem kell hozzá.
     `WaveManager` a saját `update()`-jének ELSŐ hívásából származó
     `time` értékből inicializálja lustán az időzítését, nem egy külön,
     korábban elmentett időbélyegből.
-- 6-7. fázis: tervezve, lásd a repo commit történetét.
+- **6. fázis (kész)** - skin architektúra + mentés.
+  `types/skin.ts` + `data/skins.ts`: skin registry (id, név, ritkaság,
+  cél-típus - player/weapon/attachment -, opcionális `targetId` egy
+  konkrét fegyverhez kötött skinhez, pl. "Vérvörös" csak a pisztolyon).
+  4 player skin + 2 univerzális fegyver-camo + 1 pisztoly-exkluzív skin -
+  "most csak az architektúra" szellemében kevés, de valódi tartalom.
+  `systems/SaveSystem.ts`: `SaveStore` interfész +
+  `LocalStorageSaveStore` - minden kozmetikai mentés/betöltés ezen
+  keresztül megy, így egy jövőbeli `SupabaseSaveStore` a hívók
+  módosítása nélkül beköthető.
+  A Gunsmith-ben két új sor (fegyver skin a kiválasztott fegyverhez,
+  játékos skin globálisan), kattintásra ciklizál, és minden váltás
+  azonnal menti a `localStorage`-ba. A fegyver-doboz placeholder és a
+  tényleges játékban futó player sprite egyaránt a skin színére
+  tintelődik (`Phaser.GameObjects.Sprite.setTint`) - ehhez a player
+  placeholder textúrát fehérre kellett váltani (`utils/
+  placeholderSprites.ts`), mert a tint szorzó jellegű: egy már kék
+  textúrán minden skin csak egy kék felé tolt, alig látható árnyalatot
+  adott volna, fehér alapon viszont a tint pontosan a skin színét adja.
+  "Nincs skin" mostantól egy explicit alapértelmezett (kék) tint, nem a
+  tint hiánya.
+  - Még NEM ebben a fázisban: valódi sprite-ok/rétegezés (a skin csak
+    egy flat tint, amíg nincs art), attachment-skinek tartalma (a
+    típusrendszer támogatja, de a spec is csak "esetleg"-ként említi),
+    unlock/vásárlás (minden skin már most elérhető - a pénz egyelőre
+    csak megjelenik, nincs mit vele kezdeni).
+- 7. fázis: tervezve, lásd a repo commit történetét.
