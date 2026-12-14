@@ -17,12 +17,14 @@ export class WaveManager {
 
   private queue: ZombieTypeId[] = []
   private waveActive = false
-  private nextWaveAt: number
+  // Lazily set from update()'s OWN first `time` argument rather than a
+  // timestamp captured separately at construction - a Phaser Scene's
+  // `time.now` read inside create() is not reliably in sync with the
+  // clock update() receives on a scene restart (stale from the scene's
+  // previous run), which previously made wave 1 start instantly after a
+  // restart instead of waiting WAVE_START_DELAY_MS.
+  private nextWaveAt: number | null = null
   private nextSpawnAt = 0
-
-  constructor(startTime: number) {
-    this.nextWaveAt = startTime + WAVE_START_DELAY_MS
-  }
 
   get isWaveActive(): boolean {
     return this.waveActive
@@ -36,6 +38,10 @@ export class WaveManager {
   // (almost always 0 or 1 - spawns drip-feed rather than appearing all at
   // once).
   update(time: number, aliveZombieCount: number): ZombieTypeId[] {
+    if (this.nextWaveAt === null) {
+      this.nextWaveAt = time + WAVE_START_DELAY_MS
+    }
+
     if (!this.waveActive) {
       if (time >= this.nextWaveAt) {
         this.beginWave(time)

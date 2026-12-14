@@ -15,6 +15,6 @@ export class BootScene extends Phaser.Scene {
     // real sprite sheet / tileset image would be preloaded with - see
     // utils/placeholderSprites.ts.
     generatePlaceholderTextures(this)
-    this.scene.start('Game')
+    this.scene.start('MainMenu')
   }
 }

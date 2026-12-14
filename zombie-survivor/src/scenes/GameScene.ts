@@ -7,6 +7,7 @@ import { buildGridFromLayer, type WalkGrid } from '../systems/Pathfinding'
 import { WaveManager } from '../systems/WaveManager'
 import type { ZombieTypeId } from '../types/zombie'
 import { TEXTURE_KEYS } from '../utils/placeholderSprites'
+import { HUDScene } from './HUDScene'
 
 const TILE_SIZE = 16
 const BULLET_POOL_SIZE = 60
@@ -28,8 +29,9 @@ export class GameScene extends Phaser.Scene {
   private map!: Phaser.Tilemaps.Tilemap
 
   private score = 0
+  private money = 0
   private isGameOver = false
-  private hudText!: Phaser.GameObjects.Text
+  private hud!: HUDScene
 
   constructor() {
     super('Game')
@@ -37,6 +39,7 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     this.score = 0
+    this.money = 0
     this.isGameOver = false
 
     const map = this.make.tilemap({ key: 'room1' })
@@ -95,6 +98,7 @@ export class GameScene extends Phaser.Scene {
     this.wasdKeys = keyboard.addKeys('W,A,S,D') as unknown as WasdKeys
     keyboard.on('keydown-R', () => this.player.tryReload(this.time.now))
     keyboard.on('keydown-G', () => this.openGunsmith())
+    keyboard.on('keydown-ESC', () => this.openPause())
 
     // Weapon switching: number keys for direct slot selection, wheel to
     // cycle - both just call Player's own slot API, no weapon-specific
@@ -113,15 +117,10 @@ export class GameScene extends Phaser.Scene {
       this.spawnBullets(this.player.firePressed(this.time.now))
     })
 
-    this.waveManager = new WaveManager(this.time.now)
+    this.waveManager = new WaveManager()
 
-    this.hudText = this.add.text(8, 8, '', {
-      fontFamily: 'monospace',
-      fontSize: '14px',
-      color: '#ffffff',
-    })
-    this.hudText.setScrollFactor(0)
-    this.hudText.setDepth(1000)
+    this.scene.launch('HUD')
+    this.hud = this.scene.get('HUD') as HUDScene
   }
 
   update(time: number): void {
@@ -146,7 +145,18 @@ export class GameScene extends Phaser.Scene {
       this.spawnZombie(typeId)
     }
 
-    this.updateHud()
+    this.hud.updateStats({
+      hp: this.player.hp,
+      maxHp: this.player.maxHp,
+      weaponName: this.player.weapon.name,
+      weaponSlot: this.player.currentWeaponSlot + 1,
+      ammo: this.player.ammoInMagazine,
+      magazineSize: this.player.weapon.magazineSize,
+      isReloading: this.player.isReloading,
+      wave: this.waveManager.waveNumber,
+      score: this.score,
+      money: this.money,
+    })
 
     if (this.player.hp <= 0) {
       this.triggerGameOver()
@@ -157,6 +167,12 @@ export class GameScene extends Phaser.Scene {
     if (this.isGameOver) return
     this.scene.pause('Game')
     this.scene.launch('Gunsmith', { player: this.player })
+  }
+
+  private openPause(): void {
+    if (this.isGameOver) return
+    this.scene.pause('Game')
+    this.scene.launch('Pause')
   }
 
   private spawnBullets(shots: FireResult[]): void {
@@ -195,6 +211,7 @@ export class GameScene extends Phaser.Scene {
     const died = zombie.takeDamage(bullet.damage)
     if (died) {
       this.score += zombie.typeConfig.scoreValue
+      this.money += zombie.typeConfig.moneyValue
       zombie.destroy()
     }
   }
@@ -204,36 +221,11 @@ export class GameScene extends Phaser.Scene {
     if (died) this.triggerGameOver()
   }
 
-  private updateHud(): void {
-    const reloadNote = this.player.isReloading ? ' (töltés...)' : ''
-    const weaponSlotNumber = this.player.currentWeaponSlot + 1
-    this.hudText.setText(
-      [
-        `HP: ${Math.ceil(this.player.hp)}/${this.player.maxHp}`,
-        `[${weaponSlotNumber}] ${this.player.weapon.name}`,
-        `Tár: ${this.player.ammoInMagazine}/${this.player.weapon.magazineSize}${reloadNote}`,
-        `Hullám: ${this.waveManager.waveNumber}`,
-        `Pontszám: ${this.score}`,
-        'G: Gunsmith',
-      ].join('   '),
-    )
-  }
-
-  // Minimal, inline game-over state for now - a real GameOverScene with a
-  // restart button is phase 5's job.
   private triggerGameOver(): void {
     if (this.isGameOver) return
     this.isGameOver = true
-    this.physics.pause()
 
-    const gameOverText = this.add.text(
-      this.cameras.main.width / 2,
-      this.cameras.main.height / 2,
-      `GAME OVER\nPontszám: ${this.score}\nFrissítsd az oldalt az újrakezdéshez`,
-      { fontFamily: 'monospace', fontSize: '16px', color: '#ffffff', align: 'center' },
-    )
-    gameOverText.setOrigin(0.5)
-    gameOverText.setScrollFactor(0)
-    gameOverText.setDepth(1000)
+    this.scene.stop('HUD')
+    this.scene.start('GameOver', { score: this.score, money: this.money, wave: this.waveManager.waveNumber })
   }
 }

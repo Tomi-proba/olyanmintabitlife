@@ -82,4 +82,23 @@ gazdagabb pálya csak ezt a JSON-t cseréli, kódmódosítás nem kell hozzá.
     (a vizuális "csatlakozási pontok" csak akkor van értelme, ha van
     valódi fegyver-sprite - ezt a skin-architektúra, 6. fázis idejére
     halasztottam), unlock/progresszió (minden attachment elérhető most).
-- 5-7. fázis: tervezve, lásd a repo commit történetét.
+- **5. fázis (kész)** - HUD, menük, game over.
+  `scenes/HUDScene.ts`: önálló overlay scene (HP sáv színváltással,
+  fegyver+tár, hullám, pontszám, **pénz** - ez utóbbi új, külön
+  valuta a zombik `moneyValue` mezőjéből, elkülönítve a `scoreValue`-tól,
+  mert előbbit egy későbbi unlock/shop fogja elkölteni, utóbbi tisztán
+  az adott menet teljesítménye marad). `scenes/MainMenuScene.ts`: induló
+  főmenü (Enter/Space/kattintás indítja a játékot, vezérlés-összefoglaló).
+  `scenes/PauseScene.ts`: `ESC` szüneteltet/folytat, "Főmenü" gomb kilép.
+  `scenes/GameOverScene.ts`: valódi újrakezdés-képernyő (elért hullám/
+  pontszám/pénz + "Újrakezdés"/"Főmenü" gomb) - nincs többé "frissítsd az
+  oldalt".
+  - Saját teszteléskor talált és javított hiba: a `WaveManager` a start
+    időt a konstruktorban kapott `time.now`-ból számolta, ami egy
+    scene-újraindítás után nem szinkron a `update()`-nek ténylegesen
+    átadott idővel - emiatt újrakezdés után az 1. hullám azonnal
+    elindult a szokásos ~2 mp késleltetés helyett. Javítás: a
+    `WaveManager` a saját `update()`-jének ELSŐ hívásából származó
+    `time` értékből inicializálja lustán az időzítését, nem egy külön,
+    korábban elmentett időbélyegből.
+- 6-7. fázis: tervezve, lásd a repo commit történetét.

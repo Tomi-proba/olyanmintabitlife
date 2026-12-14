@@ -1,7 +1,11 @@
 import Phaser from 'phaser'
 import { BootScene } from './scenes/BootScene'
+import { GameOverScene } from './scenes/GameOverScene'
 import { GameScene } from './scenes/GameScene'
 import { GunsmithScene } from './scenes/GunsmithScene'
+import { HUDScene } from './scenes/HUDScene'
+import { MainMenuScene } from './scenes/MainMenuScene'
+import { PauseScene } from './scenes/PauseScene'
 
 // Low internal resolution, scaled up by an integer factor so pixel art
 // stays crisp (no fractional-pixel blur) - see index.html's
@@ -27,7 +31,7 @@ const game = new Phaser.Game({
     default: 'arcade',
     arcade: { debug: false },
   },
-  scene: [BootScene, GameScene, GunsmithScene],
+  scene: [BootScene, MainMenuScene, GameScene, HUDScene, GunsmithScene, PauseScene, GameOverScene],
 })
 
 window.addEventListener('resize', () => {
